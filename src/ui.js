@@ -23,7 +23,7 @@ const css = `
   .panel button.leave { background: #2d2a26; }
   .panel .item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(232,194,90,0.25); }
   .panel .item button { padding: 4px 10px; font-size: 14px; }
-  #prompt { position: fixed; z-index: 1; left: 50%; bottom: 96px; transform: translateX(-50%); display: none; padding: 6px 14px;
+  #prompt { position: fixed; z-index: 1; left: 50%; bottom: 150px; transform: translateX(-50%); display: none; padding: 6px 14px;
     background: rgba(0,0,0,0.55); border-radius: 8px; color: #fff; font-family: system-ui, sans-serif; font-size: 15px; pointer-events: none; }
   #prompt b { background: #e8c25a; color: #2b1d0e; padding: 0 7px; border-radius: 4px; }
   #jobs { position: fixed; z-index: 1; top: 52px; left: 16px; display: none; width: 260px; padding: 8px 12px; background: rgba(20,14,8,0.65);
@@ -105,7 +105,7 @@ function talkOptions(npc) {
     }
   }
   if (b === 'GUN SHOP') {
-    options.push({ label: 'How do the guns work?', run: () => 'Buy a gun and some lead balls, then equip the gun from your bag. Aim with the crosshair and click to fire. Old guns are slow to reload! There is a shooting range with targets next to your crashed ship. And please, never aim at people.' });
+    options.push({ label: 'How do the guns work?', run: () => 'Buy a gun and some lead balls, then equip the gun from your bag. Aim with the crosshair and click to fire. Old guns are slow to reload! There is a shooting range with targets next to your crashed ship. And please, never aim at people. The police don't like that one bit!' });
   }
   if (npc.kind === 'helper') {
     options.push({ label: 'What are you working on?', run: () => `I'm a ${lower(npc.role)} for the ${lower(b)}. If you want to do this job too, ask the manager there for work!` });

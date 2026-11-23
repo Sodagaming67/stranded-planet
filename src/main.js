@@ -8,7 +8,8 @@ import { towards } from './geo.js';
 import { clock } from './clock.js';
 import { setPlayer, onMessage } from './economy.js';
 import { buildNavigation } from './navigation.js';
-import { createNPCs, updateNPCs, nearestNPC, faceTowards } from './npcs.js';
+import { createNPCs, updateNPCs, nearestNPC, faceTowards, setGroundFinder } from './npcs.js';
+import { initCrime, updateCrime, crimeAction, crimePrompt } from './crime.js';
 import { initJobs, updateJobs, doTaskNear, taskNear, onJobMessage } from './jobs.js';
 import { ui, openTalk, openBag, closeUI, setPrompt, updateJobPanel } from './ui.js';
 import { initGuns, updateGuns, fire, arsenal, equip } from './guns.js';
@@ -55,8 +56,10 @@ const startHour = location.hash.match(/time=(\d+)/);
 if (startHour) clock.minutes = Number(startHour[1]) * 60;
 buildNavigation(heightAt);
 createNPCs(scene);
+setGroundFinder(heightAt);
 initJobs(scene);
 initGuns(scene, player);
+initCrime(scene, player, camera);
 // Test shortcut: "&gun" starts you holding a musket with 10 lead balls.
 if (location.hash.startsWith('#test') && location.hash.includes('gun')) {
   inventory.push({ name: 'Long musket', from: 'GUN SHOP', kind: 'gun' });
@@ -181,7 +184,10 @@ const hint = document.getElementById('hint');
 const playText = document.getElementById('play-text');
 const testMode = location.hash.startsWith('#test');
 const isPlaying = () => testMode || ui.open || !!document.pointerLockElement;
-if (testMode) hint.style.display = 'none';
+if (testMode) {
+  hint.style.display = 'none';
+  window.__game = { camera, player }; // for automatic tests only
+}
 
 renderer.domElement.addEventListener('click', () => {
   if (!ui.open) renderer.domElement.requestPointerLock();
@@ -223,8 +229,13 @@ addEventListener('keydown', (e) => {
     else openMenu((close) => openBag(close));
   }
   if (e.code === 'KeyE' && !ui.open) {
+    if (crimeAction(player.position)) return;
     if (doTaskNear(player.position)) return;
     const npc = nearestNPC(player.position, 3.2);
+    if (npc?.controlled) {
+      showMessage(npc.kind === 'police' ? `${npc.name}: "No talking! You're under arrest!"` : `${npc.name}: "Stay away from me!"`);
+      return;
+    }
     if (npc) {
       faceTowards(npc, player.position);
       openMenu((close) => openTalk(npc, close));
@@ -233,6 +244,8 @@ addEventListener('keydown', (e) => {
 });
 
 function updatePrompt() {
+  const crimeText = crimePrompt(player.position);
+  if (crimeText) return setPrompt(crimeText);
   const task = taskNear(player.position);
   if (task) return setPrompt(`<b>E</b> ${task.label}`);
   const npc = nearestNPC(player.position, 3.2);
@@ -259,6 +272,7 @@ renderer.setAnimationLoop((now) => {
   world.update(now / 1000, dt);
   updateNPCs(dt);
   updateGuns(dt);
+  updateCrime(dt, ui.open);
   updateGunHud();
   updateJobs(now / 1000);
   updateHud();

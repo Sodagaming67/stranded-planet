@@ -204,6 +204,14 @@ export function createPlayer(scene, spawnDir, facingDir) {
     aiming: false, // true while holding a gun: the right arm points forward and the astronaut faces where the camera looks
     hand: armR,
     model,
+    // Moves the player to a new spot on the planet (used when you wake up at the hospital).
+    teleport(dir) {
+      up.copy(dir).normalize();
+      position.copy(up).multiplyScalar(RADIUS + heightAt(up) + 1.5);
+      velocity.set(0, 0, 0);
+      vUp = 0;
+      lastRadius = position.length();
+    },
     get grounded() { return grounded; },
   };
   return api;

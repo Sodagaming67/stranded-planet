@@ -85,11 +85,24 @@
   - 34 citizens now (was 14), who spend more time walking the streets and plaza; 55 aliens total; more homes at the edge of town.
   - Test shortcut: `&gun` starts you holding a musket with 10 lead balls.
 
+- **Crime and police (2026-11-23)** - `src/crime.js`
+  - Every alien carries some silver in their pocket (refilled at 6 AM).
+  - Rob: point a gun at an alien for 1 second and they hand over their coins. Shopkeepers at their counter also give 1-3 gold from the till. Each alien can be robbed once a day.
+  - Bank robbery: aim at a bank teller at work and they give 6-12 gold and open all 3 vaults. Press E at each open vault to grab 4 / 7 / 12 gold. Vaults lock again at 6 AM.
+  - Lead balls hurt aliens (pistol 45, blunderbuss 22 per ball, musket 80; aliens have 100 health, police 160). Hurt aliens run home scared; nearby aliens run too. At 0 health they die, fall over and drop their coins (walk over them to pick up). Bodies vanish after 45 seconds; aliens come back the next morning, police officers after 90 seconds.
+  - 8 police officers (blue uniform, cap, gold badge, pistol) patrol the streets and plaza day and night.
+  - WANTED stars (top right): threaten/rob = 1 star (3 officers chase you), hurt = 2 stars (5 officers), kill / shoot police / rob the bank = 3 stars (all 8).
+  - Police run after you and shoot when they can see you (8 damage per hit, they can miss). If no officer sees you for 40 / 55 / 70 seconds (1 / 2 / 3 stars), they give up.
+  - Health 0: you wake up in the hospital and the police take half your coins as a fine. Wanted is cleared.
+  - Scared aliens and chasing police won't talk to you.
+
 ## Untested by a human
 - How the controls *feel* (speed, jump height, mouse sensitivity).
 - Camera can go inside trees or through house walls when it is right behind one.
 - How walking around inside houses feels.
 - Whether the bigger town lags on Philip's computer (about 630,000 triangles in the scene now).
+- Crime and police: is it too hard or too easy? Things to try: rob a citizen, rob a shopkeeper, rob the bank and grab the vault gold, shoot an alien, then run and hide. Numbers are easy to change at the top of `src/crime.js`.
+- Police run straight at you when they can see you, so they might sometimes clip through a corner of a building.
 
 ## Next
 - Philip will add health and oxygen himself later.

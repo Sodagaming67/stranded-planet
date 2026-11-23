@@ -43,7 +43,10 @@ const OUTFITS = {
   'Shelf stocker': { shirt: '#2a9d8f', apron: '#8a6239' },
   Storekeeper: { shirt: '#2a9d8f', apron: '#8a6239' },
   Gunsmith: { shirt: '#5a3a22', apron: '#2b1d0e', hat: 'cap', hatColor: '#2b1d0e' },
+  'Police officer': { shirt: '#1d2b53', hat: 'cap', hatColor: '#121a33', badge: true },
 };
+const POLICE = 8;
+export const ALIEN_HEALTH = { citizen: 100, helper: 100, worker: 100, police: 160 };
 
 const TIPS = [
   'The hotel charges for your room every night at 9 PM. Keep some silver handy!',
@@ -54,6 +57,8 @@ const TIPS = [
   'Most shops open at 8 AM and close at 8 PM. The bank opens at 9.',
   'When the sun goes down, the windows in town light up. It is my favorite time of day.',
   'Press B to look in your bag.',
+  'Never hurt or threaten anyone in town. The police will chase you, and they shoot!',
+  'If the police are after you, hide where they cannot see you. They give up after a while.',
 ];
 
 const pick = (rand, list) => list[Math.floor(rand() * list.length)];
@@ -105,6 +110,7 @@ function buildAlien(rand, role, citizen) {
   if (outfit.hat === 'scarf') parts.push(colored(0.9, 0.2, 0.8, 0, 2.22, 0, outfit.hatColor));
   if (outfit.glasses) parts.push(colored(0.64, 0.06, 0.03, 0, 1.95, 0.42, '#222222'));
   if (outfit.bag) parts.push(colored(0.22, 0.4, 0.38, 0.52, 0.95, 0, '#8a6239'), colored(0.84, 0.06, 0.06, 0.05, 1.3, 0.26, '#5e4128'));
+  if (outfit.badge) parts.push(colored(0.14, 0.16, 0.03, -0.2, 1.3, 0.265, '#e8c25a'), colored(0.8, 0.1, 0.52, 0, 0.78, 0, '#121a33'));
   if (outfit.scarf) parts.push(colored(0.82, 0.14, 0.56, 0, 1.47, 0, outfit.scarf));
 
   const group = new THREE.Group();
@@ -121,7 +127,13 @@ function buildAlien(rand, role, citizen) {
     group.add(pivot);
     return pivot;
   });
-  group.scale.setScalar(0.85 + rand() * 0.3);
+  if (role === 'Police officer') {
+    // A flintlock pistol in the right hand.
+    const gun = new THREE.Mesh(mergeGeometries([colored(0.08, 0.16, 0.1, 0, -0.08, 0, '#7a4e2d'), colored(0.06, 0.06, 0.4, 0, 0, 0.18, '#3b3b3b')]), alienMat);
+    gun.position.set(0.5, 0.74, 0.08);
+    group.add(gun);
+  }
+  group.scale.setScalar(role === 'Police officer' ? 1.05 : 0.85 + rand() * 0.3);
   return { group, legs };
 }
 
@@ -224,6 +236,24 @@ function citizenPlan(rand, home) {
   return stops;
 }
 
+// Police officers patrol the streets and the plaza all day and all night (they never sleep).
+function policePlan(rand) {
+  const stops = [];
+  let t = 0;
+  while (t < 1440) {
+    const spots = rand() < 0.3 ? nav.plazaSpots : nav.streetSpots;
+    stops.push(stop(t, pick(rand, spots), 'visit', 'patrolling the town'));
+    t += 15 + rand() * 25;
+  }
+  return stops;
+}
+
+// How many silver coins an alien carries in their pocket (refilled every morning).
+export function fillPurse(npc) {
+  const r = Math.random();
+  npc.purse = npc.kind === 'police' ? 3 + Math.floor(r * 5) : npc.kind === 'worker' ? 5 + Math.floor(r * 11) : 3 + Math.floor(r * 10);
+}
+
 // ---------- Creating the aliens ----------
 
 export function createNPCs(scene) {
@@ -262,7 +292,13 @@ export function createNPCs(scene) {
       state: 'idle',
       stop: null,
       talking: false,
+      health: ALIEN_HEALTH[info.kind],
+      dead: false,
+      controlled: false, // true while the crime code moves this alien (police chasing, scared aliens running)
+      directTo: null, // while controlled: walk straight toward this spot instead of along the streets
+      speed: WALK_SPEED,
     };
+    fillPurse(npc);
     npcs.push(npc);
     return npc;
   };
@@ -285,6 +321,9 @@ export function createNPCs(scene) {
   for (let i = 0; i < CITIZENS; i++) {
     const home = takeHome();
     add({ kind: 'citizen', name: takeName(), role: 'Citizen', home }, citizenPlan(rand, home));
+  }
+  for (let i = 0; i < POLICE; i++) {
+    add({ kind: 'police', name: `Officer ${takeName()}`, role: 'Police officer', home: pick(rand, nav.plazaSpots) }, policePlan(rand));
   }
 
   // Start everyone where their plan says they should be right now.
@@ -314,13 +353,14 @@ function tangentToward(from, nodeIndex) {
 function arrive(npc) {
   npc.path = [];
   npc.segment = null;
+  if (npc.controlled || !npc.stop) return;
   const kind = npc.stop.kind;
   npc.state = kind === 'work' ? 'working' : kind === 'sleep' ? 'sleeping' : kind === 'task' ? 'busy' : 'visiting';
   npc.group.visible = npc.state !== 'sleeping';
   if (npc.state === 'working' && npc.station) npc.facing.copy(npc.station.customer).addScaledVector(npc.pos, -npc.station.customer.dot(npc.pos)).normalize();
 }
 
-function headTo(npc, place) {
+export function headTo(npc, place) {
   const goal = nav.key(place);
   if (goal === undefined) return;
   const from = npc.path.length ? npc.path[0] : npc.node;
@@ -334,55 +374,115 @@ function headTo(npc, place) {
 const _basis = new THREE.Matrix4();
 const _side = new THREE.Vector3();
 const _place = new THREE.Vector3();
+const _lie = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+let groundAt = null; // how high the floor is at a spot (for police running off the streets)
+export function setGroundFinder(fn) {
+  groundAt = fn;
+}
+
+// The walking-map spot closest to a direction on the planet.
+export function nearestNode(dir) {
+  let best = 0;
+  let bestDot = -2;
+  nav.nodes.forEach((n, i) => {
+    const d = n.dir.dot(dir);
+    if (d > bestDot) {
+      bestDot = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
+// Walks one step along the alien's path. Returns true while moving.
+function walkPath(npc, dt) {
+  if (npc.talking || !npc.path.length) return false;
+  const target = nav.nodes[npc.path[0]];
+  if (!npc.segment) npc.segment = { from: npc.pos.clone(), height: npc.height, length: Math.max(1e-6, npc.pos.angleTo(target.dir)) };
+  const left = npc.pos.angleTo(target.dir);
+  const step = (npc.speed * dt) / RADIUS;
+  if (left <= step) {
+    npc.pos.copy(target.dir);
+    npc.node = npc.path.shift();
+    npc.height = target.height;
+    npc.segment = null;
+    if (!npc.path.length) arrive(npc);
+    return true;
+  }
+  _axis.crossVectors(npc.pos, target.dir).normalize();
+  npc.pos.applyAxisAngle(_axis, step).normalize();
+  const progress = 1 - (left - step) / npc.segment.length;
+  npc.height = npc.segment.height + (target.height - npc.segment.height) * progress;
+  npc.facing.copy(target.dir).addScaledVector(npc.pos, -target.dir.dot(npc.pos)).normalize();
+  return true;
+}
+
+// Walks straight toward a spot (police chasing the player). Returns true while moving.
+function walkDirect(npc, dt) {
+  const to = npc.directTo;
+  const left = npc.pos.angleTo(to);
+  if (left < 1e-4) return false;
+  const step = Math.min(left, (npc.speed * dt) / RADIUS);
+  _axis.crossVectors(npc.pos, to).normalize();
+  npc.pos.applyAxisAngle(_axis, step).normalize();
+  npc.facing.copy(to).addScaledVector(npc.pos, -to.dot(npc.pos)).normalize();
+  if (groundAt) npc.height += (groundAt(npc.pos) - npc.height) * Math.min(1, dt * 12);
+  npc.segment = null;
+  return true;
+}
 
 export function updateNPCs(dt) {
   for (const npc of npcs) {
-    const wanted = currentStop(npc);
-    if (wanted !== npc.stop) {
-      npc.stop = wanted;
-      headTo(npc, wanted.place);
+    if (npc.dead) {
+      if (npc.group.visible) placeAlien(npc, false);
+      continue;
     }
-    let moving = false;
-    if (!npc.talking && npc.path.length) {
-      const target = nav.nodes[npc.path[0]];
-      if (!npc.segment) npc.segment = { from: npc.pos.clone(), height: npc.height, length: Math.max(1e-6, npc.pos.angleTo(target.dir)) };
-      const left = npc.pos.angleTo(target.dir);
-      const step = (WALK_SPEED * dt) / RADIUS;
-      if (left <= step) {
-        npc.pos.copy(target.dir);
-        npc.node = npc.path.shift();
-        npc.height = target.height;
-        npc.segment = null;
-        if (!npc.path.length) arrive(npc);
-      } else {
-        _axis.crossVectors(npc.pos, target.dir).normalize();
-        npc.pos.applyAxisAngle(_axis, step).normalize();
-        const progress = 1 - (left - step) / npc.segment.length;
-        npc.height = npc.segment.height + (target.height - npc.segment.height) * progress;
-        npc.facing.copy(target.dir).addScaledVector(npc.pos, -target.dir.dot(npc.pos)).normalize();
-        moving = true;
+    if (!npc.controlled) {
+      const wanted = currentStop(npc);
+      if (wanted !== npc.stop) {
+        npc.stop = wanted;
+        headTo(npc, wanted.place);
       }
     }
+    const moving = npc.controlled && npc.directTo ? walkDirect(npc, dt) : walkPath(npc, dt);
     if (!npc.group.visible) continue;
 
-    npc.phase += dt * (moving ? 8 : 0);
+    npc.phase += dt * (moving ? 8 * (npc.speed / WALK_SPEED) : 0);
     const swing = moving ? Math.sin(npc.phase) * 0.6 : 0;
     npc.legs[0].rotation.x += (swing - npc.legs[0].rotation.x) * 0.3;
     npc.legs[1].rotation.x += (-swing - npc.legs[1].rotation.x) * 0.3;
-
-    const up = npc.pos;
-    _place.copy(up);
-    if (npc.state === 'visiting' && !moving) {
-      _side.crossVectors(up, npc.facing);
-      _place.addScaledVector(_side, npc.offset.x / RADIUS).addScaledVector(npc.facing, npc.offset.y / RADIUS).normalize();
-    }
-    npc.facing.addScaledVector(up, -npc.facing.dot(up)).normalize();
-    _side.crossVectors(up, npc.facing);
-    _basis.makeBasis(_side, up, npc.facing);
-    npc.group.quaternion.setFromRotationMatrix(_basis);
-    npc.group.position.copy(_place).multiplyScalar(RADIUS + npc.height);
+    placeAlien(npc, moving);
   }
 }
+
+// Puts the alien's body where it stands (or lies, if knocked down) on the planet.
+function placeAlien(npc, moving) {
+  const up = npc.pos;
+  _place.copy(up);
+  if (npc.state === 'visiting' && !moving && !npc.controlled && !npc.dead) {
+    _side.crossVectors(up, npc.facing);
+    _place.addScaledVector(_side, npc.offset.x / RADIUS).addScaledVector(npc.facing, npc.offset.y / RADIUS).normalize();
+  }
+  npc.facing.addScaledVector(up, -npc.facing.dot(up)).normalize();
+  _side.crossVectors(up, npc.facing);
+  _basis.makeBasis(_side, up, npc.facing);
+  npc.group.quaternion.setFromRotationMatrix(_basis);
+  if (npc.dead) npc.group.quaternion.multiply(_lie);
+  npc.group.position.copy(_place).multiplyScalar(RADIUS + npc.height + (npc.dead ? 0.35 : 0));
+}
+
+// Lets an alien go back to their normal daily plan (after a chase, running away, or coming back to life).
+export function releaseNPC(npc) {
+  npc.controlled = false;
+  npc.directTo = null;
+  npc.speed = WALK_SPEED;
+  npc.node = nearestNode(npc.pos);
+  npc.path = [];
+  npc.segment = null;
+  npc.stop = null;
+}
+
+export { WALK_SPEED };
 
 // Makes an alien turn to face the player while talking.
 export function faceTowards(npc, position) {
@@ -394,7 +494,7 @@ export function nearestNPC(position, range = 3) {
   let best = null;
   let bestDistance = range;
   for (const npc of npcs) {
-    if (!npc.group.visible) continue;
+    if (!npc.group.visible || npc.dead) continue;
     const d = npc.group.position.distanceTo(position);
     if (d < bestDistance) {
       best = npc;
@@ -407,6 +507,7 @@ export function nearestNPC(position, range = 3) {
 // ---------- What aliens say about themselves ----------
 
 export function introduce(npc) {
+  if (npc.kind === 'police') return `I'm ${npc.name} of the town police. I keep everyone safe, day and night. Hurt or threaten anyone, or touch the bank's gold, and you'll have the whole police force after you!`;
   if (npc.kind === 'citizen') return `I'm ${npc.name}! I live at the edge of town. I don't have a job, so I spend my days visiting shops and walking around.`;
   const first = npc.plan.find((s) => s.kind === 'work' || s.kind === 'task');
   const start = first.at + (npc.kind === 'worker' ? COMMUTE : 45);
@@ -432,6 +533,7 @@ export function describeDay(npc) {
 }
 
 export function whereGoing(npc) {
+  if (npc.kind === 'police') return "I'm on patrol. Keep out of trouble!";
   if (npc.state === 'walking') return `I'm on my way, ${npc.stop.label}.`.replace('on my way, at home, asleep', 'on my way home to sleep');
   if (npc.state === 'working') return `I'm working right now. Can I help you?`;
   return `Right now I'm ${npc.stop.label}.`;

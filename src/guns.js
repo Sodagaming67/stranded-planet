@@ -4,15 +4,16 @@ import { heightAt } from './world.js';
 import { TOWN_DIR } from './town.js';
 import { ammo, inventory, announce } from './economy.js';
 import { npcs } from './npcs.js';
+import { hurtAlien, playerShot } from './crime.js';
 
 // Old-time guns: equip one from the bag, then click to fire. Each shot uses one lead ball.
-// Lead balls fly, drop a little, and stop when they hit the ground, a wall, or a target.
-// They never hurt the aliens: aliens duck and tell you off instead.
+// Lead balls fly, drop a little, and stop when they hit the ground, a wall, a target, or an alien.
+// Hurting aliens is a crime (see crime.js). Police officers shoot lead balls back at the player.
 
 export const GUNS = {
-  'Flintlock pistol': { reload: 1.2, speed: 70, pellets: 1, spread: 0.012, model: 'pistol', loud: 0.6 },
-  Blunderbuss: { reload: 2, speed: 55, pellets: 6, spread: 0.07, model: 'blunderbuss', loud: 1 },
-  'Long musket': { reload: 2.6, speed: 110, pellets: 1, spread: 0.003, model: 'musket', loud: 0.9 },
+  'Flintlock pistol': { reload: 1.2, speed: 70, pellets: 1, spread: 0.012, model: 'pistol', loud: 0.6, damage: 45 },
+  Blunderbuss: { reload: 2, speed: 55, pellets: 6, spread: 0.07, model: 'blunderbuss', loud: 1, damage: 22 },
+  'Long musket': { reload: 2.6, speed: 110, pellets: 1, spread: 0.003, model: 'musket', loud: 0.9, damage: 80 },
 };
 
 export const arsenal = { equipped: null, reloadLeft: 0, hits: 0 };
@@ -113,7 +114,7 @@ export function holster() {
 // ---------- Sounds (made on the fly, no sound files needed) ----------
 
 let audio = null;
-function sound(kind, loud = 1) {
+export function sound(kind, loud = 1) {
   try {
     audio ??= new AudioContext();
   } catch {
@@ -186,11 +187,25 @@ export function fire(camera) {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), M.ball);
     mesh.position.copy(_from);
     scene.add(mesh);
-    balls.push({ mesh, velocity: dir.multiplyScalar(gun.speed), life: 3 });
+    balls.push({ mesh, velocity: dir.multiplyScalar(gun.speed), life: 3, damage: gun.damage });
   }
   addPuff(_from, M.flash, 0.06, 0.35, 0.05);
   for (let i = 0; i < 4; i++) addPuff(_from.clone().addScaledVector(direction, i * 0.15), smoke(0.7), 0.9 + i * 0.2, 0.15, 0.8 + i * 0.3);
   sound('bang', gun.loud);
+}
+
+// A police officer fires one lead ball from `from` toward `at` (a bit wobbly, so they can miss).
+export function policeShot(from, at, damage, wobble) {
+  const dir = at.clone().sub(from).normalize();
+  dir.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(wobble * 2)).normalize();
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), M.ball);
+  mesh.position.copy(from);
+  scene.add(mesh);
+  balls.push({ mesh, velocity: dir.multiplyScalar(75), life: 2, damage, police: true });
+  addPuff(from, M.flash, 0.06, 0.3, 0.05);
+  for (let i = 0; i < 3; i++) addPuff(from.clone().addScaledVector(dir, i * 0.15), smoke(0.7), 0.8 + i * 0.2, 0.15, 0.7);
+  const far = from.distanceTo(player.position);
+  sound('bang', Math.max(0.15, 0.8 - far / 60));
 }
 
 function smoke(opacity) {
@@ -211,7 +226,7 @@ const _up = new THREE.Vector3();
 const _off = new THREE.Vector3();
 const _hitTarget = new THREE.Vector3();
 
-function hitsSomething(pos) {
+export function hitsSomething(pos) {
   _up.copy(pos).normalize();
   const r = pos.length();
   if (r < RADIUS + heightAt(_up)) return 'ground';
@@ -230,7 +245,7 @@ function nearTarget(pos) {
 }
 
 function nearAlien(pos) {
-  return npcs.some((npc) => npc.group.visible && _hitTarget.copy(npc.group.position).addScaledVector(npc.pos, 1.2).distanceTo(pos) < 1);
+  return npcs.some((npc) => npc.group.visible && !npc.dead && _hitTarget.copy(npc.group.position).addScaledVector(npc.pos, 1.2).distanceTo(pos) < 1);
 }
 
 function checkTargets(pos) {
@@ -249,20 +264,25 @@ function checkTargets(pos) {
   return false;
 }
 
-const scolded = new Map();
-function checkAliens(pos) {
+function checkAliens(pos, ball) {
   for (const npc of npcs) {
-    if (!npc.group.visible) continue;
+    if (!npc.group.visible || npc.dead) continue;
     _hitTarget.copy(npc.group.position).addScaledVector(npc.pos, 1.2);
     if (_hitTarget.distanceTo(pos) > 1) continue;
-    if ((scolded.get(npc) ?? 0) < performance.now()) {
-      scolded.set(npc, performance.now() + 5000);
-      const lines = ["Hey! Don't point that at me!", 'Whoa! Watch where you aim that thing!', "Ahh! That's not funny!", 'Careful! Shoot at the targets, not at people!'];
-      announce(`${npc.name} ducks just in time! "${lines[Math.floor(Math.random() * lines.length)]}"`);
-    }
+    addPuff(pos, smoke(0.8), 0.5, 0.12, 0.5);
+    hurtAlien(npc, ball.damage);
     return true;
   }
   return false;
+}
+
+// Police lead balls hit the player if they pass close to the astronaut's body.
+function checkPlayer(pos, ball) {
+  _up.copy(player.position).normalize();
+  _hitTarget.copy(player.position).addScaledVector(_up, 1.2);
+  if (_hitTarget.distanceTo(pos) > 0.75) return false;
+  playerShot(ball.damage);
+  return true;
 }
 
 // ---------- Shooting range near the ship ----------
@@ -314,7 +334,8 @@ export function updateGuns(dt) {
       _up.copy(ball.mesh.position).normalize();
       ball.velocity.addScaledVector(_up, -GRAVITY * h);
       ball.mesh.position.addScaledVector(ball.velocity, h);
-      if (checkTargets(ball.mesh.position) || checkAliens(ball.mesh.position)) stopped = true;
+      const hit = ball.police ? checkPlayer(ball.mesh.position, ball) : checkTargets(ball.mesh.position) || checkAliens(ball.mesh.position, ball);
+      if (hit) stopped = true;
       else if (hitsSomething(ball.mesh.position)) {
         addPuff(ball.mesh.position, smoke(0.8), 0.6, 0.12, 0.6);
         stopped = true;
