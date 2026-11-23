@@ -143,7 +143,7 @@ export function rentRoom(worker, hotel) {
   if (!pay(offer)) return result(false, `A room costs ${priceText(offer)} a night. You don't have enough coins.`);
   // The first payment covers tonight, so the nightly charge starts tomorrow night.
   bookings.push({ hotel, room, price: { gold: offer.gold, silver: offer.silver }, nights: 1, paidThroughDay: clock.day });
-  return result(true, `Room ${room.number} is yours! You paid ${priceText(offer)} for tonight. It costs that again every night at 9 PM.`);
+  return result(true, `Room ${room.number} is yours! You paid ${priceText(offer)} for tonight. It costs that again every night at 9 PM. At night, stand next to the bed in your room and press E to sleep.`);
 }
 
 // The player stops renting their room (an alien at the front desk checks them out).

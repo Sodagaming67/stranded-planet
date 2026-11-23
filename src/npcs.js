@@ -59,6 +59,7 @@ const TIPS = [
   'Press B to look in your bag.',
   'Never hurt or threaten anyone in town. The police will chase you, and they shoot!',
   'If the police are after you, hide where they cannot see you. They give up after a while.',
+  'Rent a room at the hotel, and you can sleep the night away in your own bed. Just press E next to it.',
 ];
 
 const pick = (rand, list) => list[Math.floor(rand() * list.length)];
@@ -236,13 +237,22 @@ function citizenPlan(rand, home) {
   return stops;
 }
 
-// Police officers patrol the streets and the plaza all day and all night (they never sleep).
-function policePlan(rand) {
+// Police officers patrol all day and all night (they never sleep). Each one looks after their own part of town,
+// so they are spread out: officer 0 and 4 watch side 0, officer 1 and 5 side 1, and so on.
+// Half of them walk the inner street (and the plaza steps above it), the other half the back street.
+function patrolArea(index) {
+  const side = index % 4;
+  const ring = index < 4 ? 'in' : 'out';
+  const spots = nav.streetSpots.filter((k) => k.startsWith(`${ring}${side}_`));
+  if (ring === 'in') spots.push(...nav.plazaSpots.filter((k) => k.startsWith(`plaza${side}_`)));
+  return spots.length ? spots : nav.streetSpots;
+}
+
+function policePlan(rand, area) {
   const stops = [];
   let t = 0;
   while (t < 1440) {
-    const spots = rand() < 0.3 ? nav.plazaSpots : nav.streetSpots;
-    stops.push(stop(t, pick(rand, spots), 'visit', 'patrolling the town'));
+    stops.push(stop(t, pick(rand, area), 'visit', 'patrolling the town'));
     t += 15 + rand() * 25;
   }
   return stops;
@@ -323,7 +333,8 @@ export function createNPCs(scene) {
     add({ kind: 'citizen', name: takeName(), role: 'Citizen', home }, citizenPlan(rand, home));
   }
   for (let i = 0; i < POLICE; i++) {
-    add({ kind: 'police', name: `Officer ${takeName()}`, role: 'Police officer', home: pick(rand, nav.plazaSpots) }, policePlan(rand));
+    const area = patrolArea(i);
+    add({ kind: 'police', name: `Officer ${takeName()}`, role: 'Police officer', home: pick(rand, area), area }, policePlan(rand, area));
   }
 
   // Start everyone where their plan says they should be right now.
@@ -480,6 +491,19 @@ export function releaseNPC(npc) {
   npc.path = [];
   npc.segment = null;
   npc.stop = null;
+}
+
+// After the player sleeps, everyone jumps to where their plan says they should be now.
+export function snapToPlan() {
+  for (const npc of npcs) {
+    if (npc.dead || npc.controlled) continue;
+    npc.stop = currentStop(npc);
+    npc.node = nav.key(npc.stop.place);
+    npc.pos.copy(nav.nodes[npc.node].dir);
+    npc.height = nav.nodes[npc.node].height;
+    npc.talking = false;
+    arrive(npc);
+  }
 }
 
 export { WALK_SPEED };

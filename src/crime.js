@@ -15,7 +15,10 @@ import { clock, atHour } from './clock.js';
 //   Dead aliens come back the next morning at 6 AM (police officers come back after 90 seconds).
 // - Breaking a rule makes you WANTED (1 to 3 stars). Police officers chase you and shoot at you.
 //   If no officer sees you for a while, they give up searching.
-// - If your health reaches 0 you wake up in the hospital, and the police take half of your coins.
+// - Small robberies (robbing a citizen or a shopkeeper) are only reported if a police officer is close by,
+//   or sometimes later, when the victim runs off and tells the police.
+// - If your health reaches 0 you wake up in the hospital and lose all the coins you had on you.
+//   Coins in the bank are safe.
 
 export const crime = {
   wanted: 0, // 0 = not wanted, up to 3 stars
@@ -32,6 +35,9 @@ const POLICE_DAMAGE = 8;
 const ROB_TIME = 1; // seconds you must keep a gun pointed at an alien
 const ROB_RANGE = 14;
 const VAULT_GOLD = [4, 7, 12]; // small, medium, large vault
+const WITNESS_RANGE = 30; // a police officer this close notices a small robbery right away
+const TELL_CHANCE = 0.35; // otherwise, the chance the victim tells the police later
+const TELL_DELAY = 20; // seconds until the victim reaches the police
 const searchTime = () => 25 + 15 * crime.wanted;
 
 let scene = null;
@@ -40,6 +46,7 @@ let camera = null;
 const hudEl = document.createElement('div');
 const lastSeen = new THREE.Vector3();
 const drops = [];
+const tattles = []; // victims on their way to tell the police: { npc, at }
 const looted = new Set(); // vaults emptied today
 let aimAt = null;
 let aimTime = 0;
@@ -86,6 +93,31 @@ function report(kind, text) {
   crime.searchLeft = searchTime();
   lastSeen.copy(player.position).normalize();
   announce(was === 0 ? `${text} The police are after you!` : text);
+}
+
+// A small robbery: the police only find out if an officer is nearby, or sometimes later when the victim tells them.
+function smallCrime(npc, text) {
+  if (crime.wanted > 0) {
+    announce(text);
+    return;
+  }
+  const officerNear = npcs.some((n) => n.kind === 'police' && !n.dead && n.group.visible && n.group.position.distanceTo(player.position) < WITNESS_RANGE);
+  if (officerNear) {
+    report('threaten', `${text} A police officer saw you!`);
+    return;
+  }
+  if (Math.random() < TELL_CHANCE) tattles.push({ npc, at: performance.now() + TELL_DELAY * 1000 });
+  announce(`${text} No police saw it... this time.`);
+}
+
+function updateTattles() {
+  for (let i = tattles.length - 1; i >= 0; i--) {
+    const t = tattles[i];
+    if (performance.now() < t.at) continue;
+    tattles.splice(i, 1);
+    if (t.npc.dead || crime.wanted > 0) continue;
+    report('threaten', `${t.npc.name} ran to the police and told them you robbed them!`);
+  }
 }
 
 // An alien runs home, scared, for a little while (police don't run, they fight back).
@@ -205,7 +237,7 @@ function rob(npc) {
   faceTowards(npc, player.position);
   const working = npc.kind === 'worker' && npc.state === 'working';
   if (npc.robbedDay === clock.day) {
-    report('threaten', `${npc.name}: "I already gave you everything! Leave me alone!"`);
+    smallCrime(npc, `${npc.name}: "I already gave you everything! Leave me alone!"`);
     scare(npc);
     return;
   }
@@ -227,7 +259,7 @@ function rob(npc) {
   sound('ding');
   const lines = ['Please don\'t shoot!', 'Take it! Take it all!', 'Okay, okay! Here!', 'Don\'t hurt me!'];
   const what = roundCoins(silver, gold) || 'nothing (their pockets are empty)';
-  report('threaten', `${npc.name}: "${lines[Math.floor(Math.random() * lines.length)]}" You got ${what}${working ? ' from the till' : ''}.`);
+  smallCrime(npc, `${npc.name}: "${lines[Math.floor(Math.random() * lines.length)]}" You got ${what}${working ? ' from the till' : ''}.`);
   scare(npc);
 }
 
@@ -428,17 +460,18 @@ export function playerShot(damage) {
   if (player.health <= 0) return;
   player.health = Math.max(0, player.health - damage);
   if (player.health > 0) return;
-  // Knocked out: wake up in the hospital, and the police take half your coins.
-  const takenGold = Math.ceil(wallet.gold / 2);
-  const takenSilver = Math.ceil(wallet.silver / 2);
-  wallet.gold -= takenGold;
-  wallet.silver -= takenSilver;
+  // Knocked out: wake up in the hospital and lose every coin you had on you (coins in the bank are safe).
+  const takenGold = wallet.gold;
+  const takenSilver = wallet.silver;
+  wallet.gold = 0;
+  wallet.silver = 0;
   const hospital = buildingServices.find((b) => b.name === 'HOSPITAL');
   if (hospital) player.teleport(hospital.door.inside);
   player.health = player.maxHealth;
   clearWanted();
   const taken = roundCoins(takenSilver, takenGold);
-  announce(`You were knocked out! You wake up in the hospital.${taken ? ` The police took ${taken} as a fine.` : ''}`);
+  tattles.length = 0;
+  announce(`You were knocked out! You wake up in the hospital.${taken ? ` You lost the ${taken} you had on you. Coins in the bank are safe.` : ''}`);
 }
 
 // ---------- Every frame ----------
@@ -449,6 +482,7 @@ export function updateCrime(dt, uiOpen) {
   else crime.prompt = '';
   updatePolice(dt);
   updateDrops();
+  updateTattles();
   const now = performance.now();
   for (const npc of npcs) {
     if (npc.dead) {
@@ -456,7 +490,7 @@ export function updateCrime(dt, uiOpen) {
         npc.group.visible = false;
         npc.hideAt = 0;
       }
-      if (npc.reviveAt && now > npc.reviveAt) revive(npc, nav.plazaSpots[Math.floor(Math.random() * nav.plazaSpots.length)]);
+      if (npc.reviveAt && now > npc.reviveAt) revive(npc, npc.area[Math.floor(Math.random() * npc.area.length)]);
     } else if (npc.scaredUntil && now > npc.scaredUntil) {
       npc.scaredUntil = 0;
       releaseNPC(npc);

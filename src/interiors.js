@@ -127,6 +127,7 @@ function toolkit(ctx) {
       part(box(0.04, 0.8, 0.04), M.iron, x, top - 0.4, z);
       part(box(0.45, 0.08, 0.45), M.iron, x, top - 0.8, z);
       part(box(0.35, 0.42, 0.35), M.flame, x, top - 1.05, z);
+      (ctx.lamps ??= []).push([x, top - 1.3, z]); // real light at night (see lamps.js)
     },
     plant(x, z) {
       part(cyl(0.32, 0.55, 8, 0.24), M.pot, x, f + 0.27, z);
@@ -230,7 +231,7 @@ function toolkit(ctx) {
       const door = t.node(`room${number}door`, cx, near + inward * 0.8);
       const center = t.node(`room${number}`, cx, (far + near) / 2);
       t.link(door, center);
-      ctx.rooms.push({ number, center, door });
+      ctx.rooms.push({ number, center, door, bed: [cx, far + inward * 1.4] });
     },
   };
   return t;

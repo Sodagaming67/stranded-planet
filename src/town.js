@@ -740,12 +740,14 @@ function buildFences(batch) {
 
 const lights = [];
 export const placedBuildings = [];
+// Every street lantern and indoor hanging lantern (world positions). lamps.js lights the ones near the player at night.
+export const townLamps = []; // { position, indoor }
 
 // Windows glow and lanterns burn brighter at night (0 = day, 1 = night).
 export function setNightGlow(night) {
   M.window.emissive.set('#ffb347');
-  M.window.emissiveIntensity = night * 0.9;
-  M.flame.emissiveIntensity = 1.5 + night * 1.5;
+  M.window.emissiveIntensity = night * 1.8;
+  M.flame.emissiveIntensity = 1.5 + night * 3.5;
 }
 // For each building: a spot outside its front door and a spot just inside (used by tests, and by NPCs later).
 export const buildingDoors = [];
@@ -757,6 +759,7 @@ function recordBuilding(obj, name, outsideZ, ctx) {
   const at = (x, z) => warpPoint(obj.localToWorld(new THREE.Vector3(x, 0, z)), obj.position).normalize();
   const nodes = {};
   for (const [key, [x, z]] of Object.entries(ctx.nav.nodes)) nodes[key] = at(x, z);
+  for (const [x, y, z] of ctx.lamps ?? []) townLamps.push({ position: warpPoint(obj.localToWorld(new THREE.Vector3(x, y, z)), obj.position), indoor: true });
   nodes.outside = at(0, outsideZ);
   const door = { name, outside: nodes.outside, inside: nodes.inside };
   buildingDoors.push(door);
@@ -767,7 +770,7 @@ function recordBuilding(obj, name, outsideZ, ctx) {
     nodes,
     edges: [['outside', 'inside'], ...ctx.nav.edges],
     stations: ctx.stations.map((s) => ({ worker: nodes[s.worker], customer: nodes[s.customer], workerNode: s.worker, customerNode: s.customer })),
-    rooms: ctx.rooms.map((r) => ({ number: r.number, center: nodes[r.center], door: nodes[r.door], node: r.center })),
+    rooms: ctx.rooms.map((r) => ({ number: r.number, center: nodes[r.center], door: nodes[r.door], node: r.center, bed: at(r.bed[0], r.bed[1]) })),
     workSpots: ctx.workSpots.map((w) => ({ ...w, dir: nodes[w.node] })),
   });
 }
@@ -1028,6 +1031,8 @@ function buildLanterns(batch) {
         if (Math.abs(y) > cornerY(x) - 1) continue;
         const dir = townPoint(axis, x, y);
         const lantern = place(makeLantern(), dir, townPoint(axis, x + facing, y));
+        lantern.updateMatrixWorld(true);
+        townLamps.push({ position: lantern.localToWorld(new THREE.Vector3(0, 2.2, 0.65)), indoor: false });
         batch.add(lantern);
         addCollider(lantern.position.clone(), 0.25, 2.8);
       }

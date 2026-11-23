@@ -96,12 +96,21 @@
   - Health 0: you wake up in the hospital and the police take half your coins as a fine. Wanted is cleared.
   - Scared aliens and chasing police won't talk to you.
 
+- **Night lights, sleeping, smarter police (2026-11-23)**
+  - Brighter nights: windows glow twice as bright, lantern flames burn brighter, and street lanterns and shop lanterns now really light up the ground and rooms. `src/lamps.js` moves 10 real lights to the lanterns closest to you, so it doesn't lag.
+  - Sleeping (`src/sleep.js`): rent a hotel room, stand next to the bed in your room and press E. The screen fades out, the night passes in 5 seconds, and you wake up at 7 AM with full health. Only from 6 PM to 6 AM, and not while you're wanted. Hotels still charge at 9 PM if you sleep through it. Aliens jump to wherever they should be in the morning.
+  - Police are spread out: 2 officers look after each of the 4 sides of town (one on the inner street + plaza, one on the back street).
+  - Small robberies (citizens, shopkeepers) are only reported if a police officer is within 30 steps. If not, there's a 35% chance the victim tells the police 20 seconds later. Hurting, killing and bank robbery are still always reported.
+  - When your health hits 0 you lose all the coins you have on you; coins in the bank are safe.
+
 ## Untested by a human
 - How the controls *feel* (speed, jump height, mouse sensitivity).
 - Camera can go inside trees or through house walls when it is right behind one.
 - How walking around inside houses feels.
 - Whether the bigger town lags on Philip's computer (about 630,000 triangles in the scene now).
 - Crime and police: is it too hard or too easy? Things to try: rob a citizen, rob a shopkeeper, rob the bank and grab the vault gold, shoot an alien, then run and hide. Numbers are easy to change at the top of `src/crime.js`.
+- Is the night bright enough now? Light strength is at the top of `src/lamps.js`.
+- Small robbery with no police nearby (the "someone told the police later" part was not tested automatically).
 - Police run straight at you when they can see you, so they might sometimes clip through a corner of a building.
 
 ## Next

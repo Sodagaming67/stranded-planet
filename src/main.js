@@ -10,6 +10,8 @@ import { setPlayer, onMessage } from './economy.js';
 import { buildNavigation } from './navigation.js';
 import { createNPCs, updateNPCs, nearestNPC, faceTowards, setGroundFinder } from './npcs.js';
 import { initCrime, updateCrime, crimeAction, crimePrompt } from './crime.js';
+import { initLamps, updateLamps } from './lamps.js';
+import { initSleep, updateSleep, sleep, trySleep, sleepPrompt } from './sleep.js';
 import { initJobs, updateJobs, doTaskNear, taskNear, onJobMessage } from './jobs.js';
 import { ui, openTalk, openBag, closeUI, setPrompt, updateJobPanel } from './ui.js';
 import { initGuns, updateGuns, fire, arsenal, equip } from './guns.js';
@@ -60,6 +62,8 @@ setGroundFinder(heightAt);
 initJobs(scene);
 initGuns(scene, player);
 initCrime(scene, player, camera);
+initLamps(scene);
+initSleep(player);
 // Test shortcut: "&gun" starts you holding a musket with 10 lead balls.
 if (location.hash.startsWith('#test') && location.hash.includes('gun')) {
   inventory.push({ name: 'Long musket', from: 'GUN SHOP', kind: 'gun' });
@@ -132,6 +136,7 @@ function updateDaylight() {
   scene.background.copy(SKY.night).lerp(SKY.day, day).lerp(SKY.dusk, dusk * 0.45);
   world.stars.opacity = 1 - day;
   setNightGlow(1 - day);
+  updateLamps(1 / 60, player.position, 1 - day);
 }
 
 const healthFill = document.getElementById('health-fill');
@@ -229,7 +234,9 @@ addEventListener('keydown', (e) => {
     else openMenu((close) => openBag(close));
   }
   if (e.code === 'KeyE' && !ui.open) {
+    if (sleep.active) return;
     if (crimeAction(player.position)) return;
+    if (trySleep(player.position)) return;
     if (doTaskNear(player.position)) return;
     const npc = nearestNPC(player.position, 3.2);
     if (npc?.controlled) {
@@ -246,6 +253,8 @@ addEventListener('keydown', (e) => {
 function updatePrompt() {
   const crimeText = crimePrompt(player.position);
   if (crimeText) return setPrompt(crimeText);
+  const bedText = sleepPrompt(player.position);
+  if (bedText) return setPrompt(bedText);
   const task = taskNear(player.position);
   if (task) return setPrompt(`<b>E</b> ${task.label}`);
   const npc = nearestNPC(player.position, 3.2);
@@ -264,7 +273,7 @@ renderer.setAnimationLoop((now) => {
   last = now;
   const input = readInput();
   if (!isPlaying()) return;
-  if (ui.open) Object.assign(input, { forward: 0, right: 0, jump: false, dx: 0, dy: 0 });
+  if (ui.open || sleep.active) Object.assign(input, { forward: 0, right: 0, jump: false, dx: 0, dy: 0 });
   turnCamera(input);
   player.update(dt, input, camForward);
   followPlayer();
@@ -273,6 +282,7 @@ renderer.setAnimationLoop((now) => {
   updateNPCs(dt);
   updateGuns(dt);
   updateCrime(dt, ui.open);
+  updateSleep(dt);
   updateGunHud();
   updateJobs(now / 1000);
   updateHud();
