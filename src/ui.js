@@ -105,7 +105,7 @@ function talkOptions(npc) {
     }
   }
   if (b === 'GUN SHOP') {
-    options.push({ label: 'How do the guns work?', run: () => 'Buy a gun and some lead balls, then equip the gun from your bag. Aim with the crosshair and click to fire. Old guns are slow to reload! There is a shooting range with targets next to your crashed ship. And please, never aim at people. The police don't like that one bit!' });
+    options.push({ label: 'How do the guns work?', run: () => 'Buy a gun and some lead balls, then equip the gun from your bag. Aim with the crosshair and click to fire. Old guns are slow to reload! There is a shooting range with targets next to your crashed ship. And please, never aim at people. The police do not like that one bit!' });
   }
   if (npc.kind === 'helper') {
     options.push({ label: 'What are you working on?', run: () => `I'm a ${lower(npc.role)} for the ${lower(b)}. If you want to do this job too, ask the manager there for work!` });
