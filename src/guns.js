@@ -5,6 +5,7 @@ import { TOWN_DIR } from './town.js';
 import { ammo, inventory, announce } from './economy.js';
 import { npcs } from './npcs.js';
 import { hurtAlien, playerShot } from './crime.js';
+import { zombies, hurtZombie, zombieChest } from './zombies.js';
 
 // Old-time guns: equip one from the bag, then click to fire. Each shot uses one lead ball.
 // Lead balls fly, drop a little, and stop when they hit the ground, a wall, a target, or an alien.
@@ -138,6 +139,23 @@ export function sound(kind, loud = 1) {
     source.start(now);
     return;
   }
+  if (kind === 'groan') {
+    // A low, wobbly zombie moan.
+    const tone = audio.createOscillator();
+    tone.type = 'sawtooth';
+    tone.frequency.setValueAtTime(110 + Math.random() * 30, now);
+    tone.frequency.linearRampToValueAtTime(70, now + 1.1);
+    const filter = audio.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 400;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.12 * loud, now + 0.25);
+    gain.gain.linearRampToValueAtTime(0.0001, now + 1.2);
+    tone.connect(filter).connect(gain);
+    tone.start(now);
+    tone.stop(now + 1.3);
+    return;
+  }
   const tone = audio.createOscillator();
   tone.type = kind === 'ding' ? 'triangle' : 'square';
   tone.frequency.value = kind === 'ding' ? 1100 : 220;
@@ -195,13 +213,13 @@ export function fire(camera) {
 }
 
 // A police officer fires one lead ball from `from` toward `at` (a bit wobbly, so they can miss).
-export function policeShot(from, at, damage, wobble) {
+export function policeShot(from, at, damage, wobble, atZombies = false) {
   const dir = at.clone().sub(from).normalize();
   dir.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(wobble * 2)).normalize();
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), M.ball);
   mesh.position.copy(from);
   scene.add(mesh);
-  balls.push({ mesh, velocity: dir.multiplyScalar(75), life: 2, damage, police: true });
+  balls.push({ mesh, velocity: dir.multiplyScalar(75), life: 2, damage, police: true, atZombies });
   addPuff(from, M.flash, 0.06, 0.3, 0.05);
   for (let i = 0; i < 3; i++) addPuff(from.clone().addScaledVector(dir, i * 0.15), smoke(0.7), 0.8 + i * 0.2, 0.15, 0.7);
   const far = from.distanceTo(player.position);
@@ -245,6 +263,7 @@ function nearTarget(pos) {
 }
 
 function nearAlien(pos) {
+  if (zombies.some((z) => !z.dying && zombieChest(z, _hitTarget).distanceTo(pos) < 1)) return true;
   return npcs.some((npc) => npc.group.visible && !npc.dead && _hitTarget.copy(npc.group.position).addScaledVector(npc.pos, 1.2).distanceTo(pos) < 1);
 }
 
@@ -271,6 +290,16 @@ function checkAliens(pos, ball) {
     if (_hitTarget.distanceTo(pos) > 1) continue;
     addPuff(pos, smoke(0.8), 0.5, 0.12, 0.5);
     hurtAlien(npc, ball.damage);
+    return true;
+  }
+  return false;
+}
+
+function checkZombies(pos, ball) {
+  for (const z of zombies) {
+    if (z.dying || zombieChest(z, _hitTarget).distanceTo(pos) > 1) continue;
+    addPuff(pos, smoke(0.8), 0.5, 0.12, 0.5);
+    hurtZombie(z, ball.damage, !ball.police);
     return true;
   }
   return false;
@@ -334,7 +363,10 @@ export function updateGuns(dt) {
       _up.copy(ball.mesh.position).normalize();
       ball.velocity.addScaledVector(_up, -GRAVITY * h);
       ball.mesh.position.addScaledVector(ball.velocity, h);
-      const hit = ball.police ? checkPlayer(ball.mesh.position, ball) : checkTargets(ball.mesh.position) || checkAliens(ball.mesh.position, ball);
+      const p = ball.mesh.position;
+      const hit = ball.atZombies ? checkZombies(p, ball)
+        : ball.police ? checkPlayer(p, ball)
+          : checkTargets(p) || checkZombies(p, ball) || checkAliens(p, ball);
       if (hit) stopped = true;
       else if (hitsSomething(ball.mesh.position)) {
         addPuff(ball.mesh.position, smoke(0.8), 0.6, 0.12, 0.6);

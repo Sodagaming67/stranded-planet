@@ -22,6 +22,7 @@ const NAMES = [
   'Pazz', 'Quibb', 'Rumi', 'Snoot', 'Tazz', 'Umba', 'Voop',
   'Yara', 'Zorp', 'Blim', 'Crix', 'Dax', 'Fizz', 'Gloop', 'Hux', 'Ixa', 'Jorb', 'Kip', 'Lark', 'Moxi', 'Nuzz', 'Oob',
   'Plix', 'Quor', 'Ree', 'Skee', 'Tib', 'Vim', 'Wump', 'Xel', 'Yib', 'Zuzu', 'Bop', 'Cree', 'Dob',
+  'Brok', 'Dusk', 'Flint', 'Grit', 'Hawk', 'Jask', 'Knox', 'Mace', 'Nox', 'Pike', 'Rask', 'Stone', 'Thorn', 'Vance', 'Wolfe', 'Zed',
 ];
 const SKINS = ['#7bd389', '#8ecae6', '#c77dff', '#f4a261', '#ff8fab', '#90be6d', '#ffd166', '#6ad5c9', '#b8f2e6'];
 const SHIRTS = ['#e76f51', '#2a9d8f', '#e9c46a', '#264653', '#8338ec', '#3a86ff', '#ff006e', '#6a994e', '#bc6c25'];
@@ -45,7 +46,7 @@ const OUTFITS = {
   Gunsmith: { shirt: '#5a3a22', apron: '#2b1d0e', hat: 'cap', hatColor: '#2b1d0e' },
   'Police officer': { shirt: '#1d2b53', hat: 'cap', hatColor: '#121a33', badge: true },
 };
-const POLICE = 8;
+const POLICE = 16;
 export const ALIEN_HEALTH = { citizen: 100, helper: 100, worker: 100, police: 160 };
 
 const TIPS = [
@@ -238,11 +239,11 @@ function citizenPlan(rand, home) {
 }
 
 // Police officers patrol all day and all night (they never sleep). Each one looks after their own part of town,
-// so they are spread out: officer 0 and 4 watch side 0, officer 1 and 5 side 1, and so on.
-// Half of them walk the inner street (and the plaza steps above it), the other half the back street.
+// so they are spread out: 4 officers on each of the 4 sides of town.
+// Half of them walk the inner street (and the plaza above it), the other half the back street.
 function patrolArea(index) {
   const side = index % 4;
-  const ring = index < 4 ? 'in' : 'out';
+  const ring = Math.floor(index / 4) % 2 === 0 ? 'in' : 'out';
   const spots = nav.streetSpots.filter((k) => k.startsWith(`${ring}${side}_`));
   if (ring === 'in') spots.push(...nav.plazaSpots.filter((k) => k.startsWith(`plaza${side}_`)));
   return spots.length ? spots : nav.streetSpots;

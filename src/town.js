@@ -375,6 +375,7 @@ function buildBuilding(rand, spec) {
   };
   furnish(spec.inside, ctx);
 
+  ctx.doorway = { w: DOOR, h: DOOR_H, z: d / 2 - T / 2, base: BASE };
   return { obj: g, boxes, part, solid, top, BASE, ctx };
 }
 
@@ -763,6 +764,11 @@ function recordBuilding(obj, name, outsideZ, ctx) {
   nodes.outside = at(0, outsideZ);
   const door = { name, outside: nodes.outside, inside: nodes.inside };
   buildingDoors.push(door);
+  const center = obj.position.clone();
+  const cUp = center.clone().normalize();
+  const axis = (a, b) => b.sub(a).addScaledVector(cUp, -b.dot(cUp)).normalize();
+  const footprint = { dir: cUp, ax: axis(at(-1, 0), at(1, 0)), az: axis(at(0, -1), at(0, 1)), hx: ctx.w / 2, hz: ctx.d / 2 };
+  if (ctx.doorway) addNightDoor(obj, ctx.doorway);
   buildingServices.push({
     name,
     ...SERVICES[name],
@@ -772,7 +778,60 @@ function recordBuilding(obj, name, outsideZ, ctx) {
     stations: ctx.stations.map((s) => ({ worker: nodes[s.worker], customer: nodes[s.customer], workerNode: s.worker, customerNode: s.customer })),
     rooms: ctx.rooms.map((r) => ({ number: r.number, center: nodes[r.center], door: nodes[r.door], node: r.center, bed: at(r.bed[0], r.bed[1]) })),
     workSpots: ctx.workSpots.map((w) => ({ ...w, dir: nodes[w.node] })),
+    footprint,
   });
+}
+
+// Every building's front door slams shut at midnight (zombie night) and opens again at 6 AM.
+// By day the doorways are open, so the doors are hidden and don't block anyone.
+const nightDoors = []; // { mesh, collider }
+let doorsLocked = false;
+
+function addNightDoor(obj, doorway) {
+  const { w, h, z, base } = doorway;
+  const at = (x, y, zz) => warpPoint(obj.localToWorld(new THREE.Vector3(x, y, zz)), obj.position);
+  const door = new THREE.Group();
+  door.add(
+    mesh(box(w, h, 0.25), M.woodDark),
+    mesh(box(w - 0.3, h - 0.3, 0.3), M.planks?.[1] ?? M.woodDark),
+    mesh(box(w + 0.1, 0.25, 0.35), M.iron, 0, h * 0.3, 0),
+    mesh(box(w + 0.1, 0.25, 0.35), M.iron, 0, -h * 0.3, 0),
+    mesh(box(0.3, 0.3, 0.4), M.iron, w * 0.3, 0, 0.1),
+  );
+  const center = at(0, base + h / 2, z);
+  const up = center.clone().normalize();
+  const side = at(1, base, z).sub(at(-1, base, z));
+  side.addScaledVector(up, -side.dot(up)).normalize();
+  const forward = new THREE.Vector3().crossVectors(side, up);
+  door.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, forward));
+  door.position.copy(center);
+  door.visible = false;
+  movers.push(door);
+  const foot = at(0, base, z);
+  const collider = addBox(foot.clone().normalize().multiplyScalar(foot.length()), side, forward, w / 2 + 0.2, 0.4, foot.length() - 1, foot.length() + h);
+  collider.off = true;
+  nightDoors.push({ mesh: door, collider });
+}
+
+export function setDoorsLocked(locked) {
+  doorsLocked = locked;
+  for (const d of nightDoors) {
+    d.mesh.visible = locked;
+    d.collider.off = !locked;
+  }
+}
+export const doorsAreLocked = () => doorsLocked;
+
+// Which building (if any) a spot on the planet is inside.
+export function buildingAt(position) {
+  const up = position.clone().normalize();
+  for (const b of buildingServices) {
+    const f = b.footprint;
+    if (!f || f.dir.dot(up) < 0.9) continue;
+    const off = up.clone().sub(f.dir).multiplyScalar(RADIUS);
+    if (Math.abs(off.dot(f.ax)) < f.hx && Math.abs(off.dot(f.az)) < f.hz) return b;
+  }
+  return null;
 }
 
 // Vault doors move, so they stay as their own objects. They start closed, and only aliens can open them:

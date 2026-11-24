@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RADIUS } from './geo.js';
-import { npcs, headTo, releaseNPC, fillPurse, nearestNode, faceTowards, ALIEN_HEALTH } from './npcs.js';
+import { npcs, headTo, releaseNPC, fillPurse, nearestNode, faceTowards, ALIEN_HEALTH, snapToPlan } from './npcs.js';
 import { nav, findPath } from './navigation.js';
 import { wallet } from './money.js';
 import { announce } from './economy.js';
@@ -28,11 +28,12 @@ export const crime = {
 };
 
 const STARS = { threaten: 1, hurt: 2, kill: 3, police: 3, bank: 3 };
-const CHASERS = [0, 3, 5, 8]; // how many officers chase you at each star level
+const CHASERS = [0, 4, 7, 12]; // how many officers chase you at each star level
 const SEE_RANGE = 40;
 const SHOOT_RANGE = 28;
 const POLICE_DAMAGE = 8;
 const ROB_TIME = 1; // seconds you must keep a gun pointed at an alien
+const POLICE_AIM_TIME = 2.5; // pointing a gun at an officer this long counts as threatening them
 const ROB_RANGE = 14;
 const VAULT_GOLD = [4, 7, 12]; // small, medium, large vault
 const WITNESS_RANGE = 30; // a police officer this close notices a small robbery right away
@@ -216,7 +217,7 @@ function aimedAlien() {
 }
 
 // True if nothing (walls, the ground) is in the way between two points.
-function clearLine(a, b) {
+export function clearLine(a, b) {
   const length = a.distanceTo(b);
   const step = _b.subVectors(b, a).normalize();
   const p = _a.copy(a);
@@ -231,7 +232,7 @@ function rob(npc) {
   npc.robbedDay = npc.robbedDay || 0;
   if (npc.kind === 'police') {
     faceTowards(npc, player.position);
-    report('police', `"Drop your weapon!" shouts ${npc.name}. Threatening the police is a crime!`);
+    report('threaten', `${npc.name}: "That's it, you're coming with me!" Threatening the police is a crime!`);
     return;
   }
   faceTowards(npc, player.position);
@@ -285,11 +286,12 @@ function updateRobbing(dt) {
     aimTime = 0;
     return;
   }
-  const left = Math.max(0, ROB_TIME - aimTime);
+  const needed = npc.kind === 'police' ? POLICE_AIM_TIME : ROB_TIME;
+  const left = Math.max(0, needed - aimTime);
   crime.prompt = npc.kind === 'police'
-    ? `Aiming at ${npc.name}...`
+    ? `${npc.name}: "Lower that weapon!" (${left.toFixed(1)}s)`
     : `Aiming at ${npc.name}... "Hands up! Give me your coins!" ${left > 0 ? `(${left.toFixed(1)}s)` : ''}`;
-  if (aimTime >= ROB_TIME) {
+  if (aimTime >= needed) {
     rob(npc);
     aimTime = -4; // wait a few seconds before the same alien can be threatened again
   }
@@ -300,7 +302,7 @@ function updateRobbing(dt) {
 const coinGold = new THREE.MeshStandardMaterial({ color: '#e8c25a', metalness: 0.6, roughness: 0.35, emissive: '#5a4510' });
 const coinSilver = new THREE.MeshStandardMaterial({ color: '#d0d5dc', metalness: 0.6, roughness: 0.35, emissive: '#30343a' });
 
-function dropCoins(dir, silver, gold) {
+export function dropCoins(dir, silver, gold) {
   const group = new THREE.Group();
   const coin = new THREE.CylinderGeometry(0.22, 0.22, 0.06, 12);
   const n = Math.min(6, 1 + Math.floor((silver + gold * 10) / 4));
@@ -457,9 +459,20 @@ function clearWanted() {
 
 // Called by guns.js when a police lead ball hits the player.
 export function playerShot(damage) {
+  hurtPlayer(damage, 'police');
+}
+
+// Anything that hurts the player (police lead balls, zombies...).
+export function hurtPlayer(damage, cause) {
   if (player.health <= 0) return;
   player.health = Math.max(0, player.health - damage);
   if (player.health > 0) return;
+  // Knocked out during the night: you sleep through the rest of it in the hospital.
+  const night = clock.hour < 6;
+  if (night) {
+    clock.advance(7 * 60 - clock.minutes);
+    snapToPlan();
+  }
   // Knocked out: wake up in the hospital and lose every coin you had on you (coins in the bank are safe).
   const takenGold = wallet.gold;
   const takenSilver = wallet.silver;
@@ -471,7 +484,8 @@ export function playerShot(damage) {
   clearWanted();
   const taken = roundCoins(takenSilver, takenGold);
   tattles.length = 0;
-  announce(`You were knocked out! You wake up in the hospital.${taken ? ` You lost the ${taken} you had on you. Coins in the bank are safe.` : ''}`);
+  const how = cause === 'zombie' ? 'A zombie knocked you out! Someone dragged you to the hospital.' : 'You were knocked out!';
+  announce(`${how} You wake up in the hospital${night ? ' the next morning' : ''}.${taken ? ` You lost the ${taken} you had on you. Coins in the bank are safe.` : ''}`);
 }
 
 // ---------- Every frame ----------

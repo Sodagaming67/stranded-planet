@@ -103,6 +103,18 @@
   - Small robberies (citizens, shopkeepers) are only reported if a police officer is within 30 steps. If not, there's a 35% chance the victim tells the police 20 seconds later. Hurting, killing and bank robbery are still always reported.
   - When your health hits 0 you lose all the coins you have on you; coins in the bank are safe.
 
+- **Zombie night + more police (2026-11-24)** - `src/zombies.js`
+  - 16 police officers now (4 on each side of town). Chasers per wanted level: 4 / 7 / 12.
+  - Pointing a gun at an officer now takes 2.5 seconds (they warn "Lower that weapon!" first) and gives 1 star, not 3, so a cop walking past your crosshair is less of a disaster.
+  - 11 PM: warning message. MIDNIGHT: every building's front door slams shut (real wooden doors appear and block the doorway). If you're inside, you get pushed out into the street.
+  - 16 zombies crawl out of the ground 25-50 steps away, and a new one every 6 seconds (26 at most). Rotten green skin, rags, red glowing eyes, arms reaching forward, moaning sounds. 1 in 5 is a fast one.
+  - Zombies walk straight at you when they can see you, otherwise along the streets. They slide along walls and shove each other aside. Each hit takes 10 health.
+  - Shoot them: 100 health each (musket 2 shots, pistol 3). Half of the zombies you kill drop 1-3 silver. Police officers who aren't chasing you shoot zombies near them too.
+  - Bottom-left box: zombies left and how many you took down.
+  - 6 AM: the zombies crumble and the doors open again.
+  - Knocked out at night (by zombies or police): you wake up in the hospital the next morning and lose the coins on you.
+  - Sleeping in your hotel bed before midnight skips zombie night safely.
+
 ## Untested by a human
 - How the controls *feel* (speed, jump height, mouse sensitivity).
 - Camera can go inside trees or through house walls when it is right behind one.
@@ -111,6 +123,7 @@
 - Crime and police: is it too hard or too easy? Things to try: rob a citizen, rob a shopkeeper, rob the bank and grab the vault gold, shoot an alien, then run and hide. Numbers are easy to change at the top of `src/crime.js`.
 - Is the night bright enough now? Light strength is at the top of `src/lamps.js`.
 - Small robbery with no police nearby (the "someone told the police later" part was not tested automatically).
+- Zombie night: too hard or too easy? Numbers are at the top of `src/zombies.js` (how many, how fast, damage).
 - Police run straight at you when they can see you, so they might sometimes clip through a corner of a building.
 
 ## Next

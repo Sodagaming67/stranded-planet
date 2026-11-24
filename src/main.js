@@ -11,6 +11,7 @@ import { buildNavigation } from './navigation.js';
 import { createNPCs, updateNPCs, nearestNPC, faceTowards, setGroundFinder } from './npcs.js';
 import { initCrime, updateCrime, crimeAction, crimePrompt } from './crime.js';
 import { initLamps, updateLamps } from './lamps.js';
+import { initZombies, updateZombies } from './zombies.js';
 import { initSleep, updateSleep, sleep, trySleep, sleepPrompt } from './sleep.js';
 import { initJobs, updateJobs, doTaskNear, taskNear, onJobMessage } from './jobs.js';
 import { ui, openTalk, openBag, closeUI, setPrompt, updateJobPanel } from './ui.js';
@@ -64,6 +65,7 @@ initGuns(scene, player);
 initCrime(scene, player, camera);
 initLamps(scene);
 initSleep(player);
+initZombies(scene, player);
 // Test shortcut: "&gun" starts you holding a musket with 10 lead balls.
 if (location.hash.startsWith('#test') && location.hash.includes('gun')) {
   inventory.push({ name: 'Long musket', from: 'GUN SHOP', kind: 'gun' });
@@ -283,6 +285,7 @@ renderer.setAnimationLoop((now) => {
   updateGuns(dt);
   updateCrime(dt, ui.open);
   updateSleep(dt);
+  updateZombies(dt);
   updateGunHud();
   updateJobs(now / 1000);
   updateHud();
