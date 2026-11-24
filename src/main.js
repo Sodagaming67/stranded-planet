@@ -16,11 +16,12 @@ import { initMining, startMining, updateMining, miningPrompt, isMining } from '.
 import { initHunger, updateHunger } from './hunger.js';
 import { readSave, loadClock, loadRest, initSave, updateSave, stopSaving, deleteSave, hasSave } from './save.js';
 import { initMines, updateMines, undergroundIn, roofTop } from './mines.js';
+import { initQuests, updateQuests, questAction, questPrompt } from './quests.js';
 import { initBarricades, barricadePrompt, pickUpBarricade } from './barricades.js';
 import { initShip, updateShip, useShip, shipPrompt, launchChoice, launching, cinematicTarget } from './ship.js';
 import { initSleep, updateSleep, sleep, trySleep, sleepPrompt } from './sleep.js';
 import { initJobs, updateJobs, doTaskNear, taskNear, onJobMessage } from './jobs.js';
-import { ui, openTalk, openBag, closeUI, setPrompt, updateJobPanel } from './ui.js';
+import { ui, openTalk, openBag, openDialog, closeUI, setPrompt, updateJobPanel } from './ui.js';
 import { initGuns, updateGuns, fire, arsenal, equip } from './guns.js';
 import { ammo, inventory } from './economy.js';
 
@@ -76,6 +77,7 @@ initLamps(scene);
 initSleep(player);
 initZombies(scene, player);
 initMines(scene, player);
+initQuests(scene, player);
 initMining();
 initHunger(player);
 initShip(world.ship, player);
@@ -275,6 +277,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && !ui.open) {
     if (sleep.active) return;
     if (crimeAction(player.position)) return;
+    if (questAction(player.position, (...args) => openMenu((close) => openDialog(...args, close)))) return;
     if (trySleep(player.position)) return;
     if (startMining(player.position)) return;
     if (pickUpBarricade(player.position)) return;
@@ -295,6 +298,8 @@ addEventListener('keydown', (e) => {
 function updatePrompt() {
   const crimeText = crimePrompt(player.position);
   if (crimeText) return setPrompt(crimeText);
+  const questText = questPrompt(player.position);
+  if (questText) return setPrompt(questText);
   const bedText = sleepPrompt(player.position);
   if (bedText) return setPrompt(bedText);
   const mineText = miningPrompt(player.position);
@@ -335,6 +340,7 @@ renderer.setAnimationLoop((now) => {
   updateSleep(dt);
   updateZombies(dt);
   updateMines(dt);
+  updateQuests(now / 1000);
   updateMining(dt, player.position);
   updateShip(dt);
   updateSave(dt);

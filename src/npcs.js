@@ -45,6 +45,11 @@ const OUTFITS = {
   Storekeeper: { shirt: '#2a9d8f', apron: '#8a6239' },
   Gunsmith: { shirt: '#5a3a22', apron: '#2b1d0e', hat: 'cap', hatColor: '#2b1d0e' },
   'Police officer': { shirt: '#1d2b53', hat: 'cap', hatColor: '#121a33', badge: true },
+  // The quest givers who live out in the wild land (quests.js).
+  Prospector: { shirt: '#8a6239', apron: '#3b2a1d', hat: 'cap', hatColor: '#5e4128' },
+  Ranger: { shirt: '#4f6b3a', hat: 'cap', hatColor: '#2f4124', bag: true },
+  Hermit: { shirt: '#6b5e52', hat: 'scarf', hatColor: '#8a7b6b' },
+  'Treasure hunter': { shirt: '#c0392b', hat: 'cap', hatColor: '#222222', bag: true },
 };
 const POLICE = 16;
 export const ALIEN_HEALTH = { citizen: 100, helper: 100, worker: 100, police: 160 };
@@ -60,6 +65,7 @@ const TIPS = [
   'Press B to look in your bag.',
   'Fixing a spaceship? That will cost you a LOT of gold. 150 gold, I bet!',
   'There are three old mines out in the wild land, full of glowing crystals... and zombies. Bring a pickaxe AND a gun.',
+  'Some strangers camp out in the wild land. I hear they pay LOTS of gold to anyone who helps them. Look for the glowing ❗ signs.',
   'Never hurt or threaten anyone in town. The police will chase you, and they shoot!',
   'If the police are after you, hide where they cannot see you. They give up after a while.',
   'Rent a room at the hotel, and you can sleep the night away in your own bed. Just press E next to it.',
@@ -139,6 +145,11 @@ function buildAlien(rand, role, citizen) {
   }
   group.scale.setScalar(role === 'Police officer' ? 1.05 : 0.85 + rand() * 0.3);
   return { group, legs };
+}
+
+// An alien body for someone who isn't one of the town's aliens (the quest givers).
+export function makeAlienLook(seed, role) {
+  return buildAlien(makeRandom(seed), role, true);
 }
 
 // ---------- Daily plans ----------

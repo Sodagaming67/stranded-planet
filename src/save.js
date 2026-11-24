@@ -7,11 +7,12 @@ import { crystalClusters } from './world.js';
 import { shipState, refreshShip } from './ship.js';
 import { barricades, addBarricade } from './barricades.js';
 import { arsenal, equip } from './guns.js';
+import { questSave, loadQuests } from './quests.js';
 
 // Saving: the game saves itself every 15 seconds and when you close the tab, in this browser (localStorage).
 // Next time you open the game, you carry on where you left off. "Start a new game" on the start screen wipes it.
 // Saved: coins, bank, bag, lead balls, crystals, hotel rooms, the time, where you are, health, hunger,
-// gold paid for ship repairs, barricades and which crystals are mined. Not saved: a job you are halfway through, police chases.
+// gold paid for ship repairs, quests, barricades and which crystals are mined. Not saved: a job you are halfway through, police chases.
 
 const KEY = 'stranded-planet-save-v1';
 const EVERY = 15;
@@ -78,6 +79,7 @@ export function loadRest(save, playerRef) {
     c.obj.visible = false;
     c.collider.off = true;
   });
+  loadQuests(save.quests);
   if (save.equipped && inventory.some((i) => i.name === save.equipped)) equip(save.equipped);
   announce(`Welcome back! Your game was loaded (${clock.text()}).`);
 }
@@ -99,6 +101,7 @@ export function saveGame() {
     barricades: barricades.map((b) => ({ dir: b.dir.toArray(), facing: b.facing.toArray(), health: b.health })),
     mined: crystalClusters.map((c) => !c.obj.visible),
     equipped: arsenal.equipped,
+    quests: questSave(),
   };
   try {
     localStorage.setItem(KEY, JSON.stringify(data));

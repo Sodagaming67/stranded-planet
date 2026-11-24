@@ -153,6 +153,14 @@
   - Ship repair is now 150 gold (no more parts). Press E at the ship to pay with the coins you carry (silver counts: 10 silver = 1 gold). You can pay a bit at a time.
   - Crystals sell for 5 silver each (paid in gold + silver).
 
+- **Quest givers in the wild land (2026-11-24)** - `src/quests.js`
+  - 4 strangers camp outside town (tent + campfire that glows at night). A spinning yellow ❗ floats over them when they have a quest. Press E to talk.
+  - Prospector Gil (by Glowstone Mine): bring 25 crystals (15 gold), then 40 crystals (25 gold).
+  - Ranger Nyx (by Deep Hollow Mine): take down 6 mine zombies (15 gold), then 12 (30 gold).
+  - Old Moss (by Old Shaft Mine): bring a Moonberry pie, Roast ham and Whole cheese wheel (12 gold), then defeat Big Rotten (40 gold).
+  - Captain Zara (next to your ship): find 3 treasure chests with a golden glow beam in the wild land (25 gold, plus 3-8 silver in each chest), then take down 10 zombies on zombie night (25 gold).
+  - 212 gold in total. Your active quests show in a box at the bottom left with progress. Quest progress is saved.
+
 ## Untested by a human
 - How the controls *feel* (speed, jump height, mouse sensitivity).
 - Camera can go inside trees or through house walls when it is right behind one.
@@ -163,6 +171,7 @@
 - Small robbery with no police nearby (the "someone told the police later" part was not tested automatically).
 - Saving: close the game in the middle of something and open it again. Does everything come back?
 - Is 150 gold for the ship too much or too little? (`REPAIR_GOLD` in `src/ship.js`)
+- Quests: are the rewards right? Can you find all 4 strangers and the 3 chests?
 - Mines: how do the mine zombies feel? Too many, too few? (`ZOMBIES_PER_MINE` in `src/mines.js`, `MINE_NOTICE` in `src/zombies.js`)
 - Barricades: does placing them in front of you feel right? Can you trap zombies behind them?
 - Zombie night: too hard or too easy? Numbers are at the top of `src/zombies.js` (how many, how fast, damage).

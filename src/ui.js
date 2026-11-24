@@ -147,6 +147,32 @@ export function openTalk(npc, close) {
   talkPanel.style.display = 'block';
 }
 
+// A talk window for someone who isn't a town alien (quest givers). getOptions() is asked again after every click,
+// so the buttons always match what is going on. Each option's run() returns what they say next.
+export function openDialog(title, who, said, getOptions, close) {
+  ui.open = true;
+  onClose = close;
+  talkingTo = null;
+  const render = (text) => {
+    talkPanel.replaceChildren();
+    const h = document.createElement('h2');
+    h.textContent = title;
+    const sub = document.createElement('div');
+    sub.className = 'who';
+    sub.textContent = who;
+    const say = document.createElement('div');
+    say.className = 'say';
+    say.textContent = text;
+    const list = document.createElement('div');
+    list.className = 'options';
+    for (const option of getOptions()) list.append(button(option.label, () => render(option.run() ?? text)));
+    list.append(button('Goodbye', () => closeUI(true), 'leave'));
+    talkPanel.append(h, sub, say, list);
+  };
+  render(said);
+  talkPanel.style.display = 'block';
+}
+
 // ---------- Bag ----------
 
 function showBag(said = '') {

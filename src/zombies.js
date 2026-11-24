@@ -12,6 +12,7 @@ import { hurtPlayer, clearLine, dropCoins } from './crime.js';
 import { sleep } from './sleep.js';
 import { barricades, smashBarricade } from './barricades.js';
 import { groundFor, undergroundIn } from './mines.js';
+import { questStats } from './quests.js';
 import { mineAt, MINE_RADIUS, MINE_ROOF } from './world.js';
 
 // Mine zombies (z.mine is set) live in the underground mines day and night, look and fight the same,
@@ -165,6 +166,8 @@ export function hurtZombie(z, damage, byPlayer) {
   z.sees = true;
   if (z.health > 0) return;
   z.dying = 2;
+  if (z.boss) questStats.bossKills++;
+  else if (byPlayer) questStats[z.mine ? 'mineKills' : 'nightKills']++;
   if (z.boss) {
     dropCoins(z.pos, BOSS.silver, BOSS.gold);
     announce(`${BOSS.name} crashes to the ground! It dropped ${BOSS.gold} gold and ${BOSS.silver} silver.`);
