@@ -14,6 +14,7 @@ import { initLamps, updateLamps } from './lamps.js';
 import { initZombies, updateZombies } from './zombies.js';
 import { initMining, startMining, updateMining, miningPrompt, isMining } from './mining.js';
 import { initHunger, updateHunger } from './hunger.js';
+import { initShip, updateShip, useShip, shipPrompt, launchChoice, launching, cinematicTarget } from './ship.js';
 import { initSleep, updateSleep, sleep, trySleep, sleepPrompt } from './sleep.js';
 import { initJobs, updateJobs, doTaskNear, taskNear, onJobMessage } from './jobs.js';
 import { ui, openTalk, openBag, closeUI, setPrompt, updateJobPanel } from './ui.js';
@@ -70,6 +71,7 @@ initSleep(player);
 initZombies(scene, player);
 initMining();
 initHunger(player);
+initShip(world.ship, player);
 // Test shortcut: "&gun" starts you holding a musket with 10 lead balls.
 if (location.hash.startsWith('#test') && location.hash.includes('gun')) {
   inventory.push({ name: 'Long musket', from: 'GUN SHOP', kind: 'gun' });
@@ -104,7 +106,7 @@ function followPlayer() {
   const minHeight = RADIUS + heightAt(camDir) + 0.5;
   if (camera.position.length() < minHeight) camera.position.setLength(minHeight);
   camera.up.copy(up);
-  camera.lookAt(lookAt);
+  camera.lookAt(cinematicTarget() ?? lookAt);
 
   sunSide.copy(SUN_HINT).addScaledVector(up, -SUN_HINT.dot(up)).normalize();
   updateDaylight();
@@ -194,7 +196,7 @@ function updateHud() {
 const hint = document.getElementById('hint');
 const playText = document.getElementById('play-text');
 const testMode = location.hash.startsWith('#test');
-const isPlaying = () => testMode || ui.open || !!document.pointerLockElement;
+const isPlaying = () => testMode || ui.open || !!document.pointerLockElement || launching();
 if (testMode) {
   hint.style.display = 'none';
   window.__game = { camera, player }; // for automatic tests only
@@ -244,6 +246,7 @@ addEventListener('keydown', (e) => {
     if (crimeAction(player.position)) return;
     if (trySleep(player.position)) return;
     if (startMining(player.position)) return;
+    if (useShip(player.position, () => openMenu((close) => launchChoice(close)))) return;
     if (doTaskNear(player.position)) return;
     const npc = nearestNPC(player.position, 3.2);
     if (npc?.controlled) {
@@ -264,6 +267,8 @@ function updatePrompt() {
   if (bedText) return setPrompt(bedText);
   const mineText = miningPrompt(player.position);
   if (mineText) return setPrompt(mineText);
+  const shipText = shipPrompt(player.position);
+  if (shipText) return setPrompt(shipText);
   const task = taskNear(player.position);
   if (task) return setPrompt(`<b>E</b> ${task.label}`);
   const npc = nearestNPC(player.position, 3.2);
@@ -282,7 +287,8 @@ renderer.setAnimationLoop((now) => {
   last = now;
   const input = readInput();
   if (!isPlaying()) return;
-  if (ui.open || sleep.active) Object.assign(input, { forward: 0, right: 0, jump: false, dx: 0, dy: 0 });
+  if (launching()) hint.style.display = 'none';
+  if (ui.open || sleep.active || launching()) Object.assign(input, { forward: 0, right: 0, jump: false, dx: 0, dy: 0 });
   turnCamera(input);
   player.update(dt, input, camForward);
   if (isMining()) player.hand.rotation.x = -1.6 + Math.sin(now / 1000 * 14) * 0.9; // swing the pickaxe
@@ -295,6 +301,7 @@ renderer.setAnimationLoop((now) => {
   updateSleep(dt);
   updateZombies(dt);
   updateMining(dt, player.position);
+  updateShip(dt);
   if (!sleep.active) updateHunger(dt);
   updateGunHud();
   updateJobs(now / 1000);

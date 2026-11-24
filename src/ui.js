@@ -4,6 +4,7 @@ import * as economy from './economy.js';
 import { JOBS, job, startJob, finishJob, quitJob } from './jobs.js';
 import { introduce, describeDay, whereGoing, randomTip, timeText } from './npcs.js';
 import { arsenal, equip, holster } from './guns.js';
+import { shipChecklist, shipFixed } from './ship.js';
 
 // Talking to aliens (click an option), the bag, the "Press E" prompt, and the job checklist.
 
@@ -177,6 +178,19 @@ function showBag(said = '') {
     row.className = 'item';
     row.textContent = `🛏 Room ${b.room.number} at the ${lower(b.hotel)} (${economy.priceText(b.price)} every night at 9 PM)`;
     bagPanel.append(row);
+  }
+  const shipTitle = document.createElement('div');
+  shipTitle.className = 'who';
+  shipTitle.style.marginTop = '12px';
+  shipTitle.textContent = shipFixed() ? '🚀 Your ship is fixed! Go to it and press E.' : '🚀 Fixing your ship (bring parts to the ship and press E):';
+  bagPanel.append(shipTitle);
+  if (!shipFixed()) {
+    for (const line of shipChecklist()) {
+      const row = document.createElement('div');
+      row.className = 'item';
+      row.textContent = line;
+      bagPanel.append(row);
+    }
   }
   const close = document.createElement('div');
   close.className = 'options';

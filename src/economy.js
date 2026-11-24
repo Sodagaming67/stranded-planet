@@ -7,6 +7,7 @@ import { SERVICES, isOpenAt } from './services.js';
 import { clock, atHour } from './clock.js';
 import { buildingServices } from './town.js';
 import { feed } from './hunger.js';
+import { isShipPart, partStillNeeded } from './ship.js';
 
 export const NIGHTLY_CHARGE_HOUR = 21; // hotels charge for the night at 9:00 PM
 
@@ -111,6 +112,7 @@ export function sell(worker, building, offerName) {
   if (offerName === 'Borrow a book') return borrowBook(worker);
   if (GUNS.includes(offerName) && inventory.some((i) => i.name === offerName)) return result(false, `You already have a ${offerName.toLowerCase()}.`);
   if (offerName === 'Library card' && inventory.some((i) => i.name === 'Library card')) return result(false, 'You already have a library card.');
+  if (isShipPart(offerName) && partStillNeeded(offerName) <= 0) return result(false, `Your ship doesn't need any more of those.`);
   if (!pay(offer)) return result(false, `You need ${priceText(offer)} for ${offerName.toLowerCase()}.`);
 
   const paid = `You paid ${priceText(offer)}.`;
@@ -227,6 +229,7 @@ export function alienJobs() {
 function makeItem(name, from) {
   if (FOOD[name] !== undefined) return { name, from, kind: 'food', heal: FOOD[name] };
   if (DRINKS[name] !== undefined) return { name, from, kind: 'drink', heal: DRINKS[name] };
+  if (isShipPart(name)) return { name, from, kind: 'part' };
   if (name === 'Storybook') return { name, from, kind: 'book', ...BOOKS[inventory.length % BOOKS.length], owned: true };
   return { name, from, kind: 'thing' };
 }

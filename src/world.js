@@ -167,7 +167,18 @@ function makeShip() {
     return p;
   });
 
+  let repaired = false;
+  // Extra glowing engine lights that switch on once the ship is fixed.
+  const engines = [-0.7, 0.7].map((x) => {
+    const e = mesh(box(0.5, 0.5, 0.12), mat('#7ff9ff', { emissive: '#3fd8ff', emissiveIntensity: 2.5 }), x, 0.8, -3.78);
+    e.visible = false;
+    g.add(e);
+    return e;
+  });
+
   function update(t) {
+    puffs.forEach((p) => (p.visible = !repaired));
+    if (repaired) return;
     puffs.forEach((p, i) => {
       const life = (t * 0.35 + i / puffs.length) % 1;
       p.position.set(0.7 + Math.sin(i * 7 + t) * 0.3 + life * 0.8, 1 + life * 6, -3.5 - life * 0.5);
@@ -176,7 +187,11 @@ function makeShip() {
       p.material.opacity = 0.75 * (1 - life);
     });
   }
-  return { obj: g, update };
+  function setRepaired(on) {
+    repaired = on;
+    engines.forEach((e) => (e.visible = on));
+  }
+  return { obj: g, update, setRepaired };
 }
 
 function createSky(scene) {
@@ -284,6 +299,7 @@ export function createWorld(scene) {
     townGate,
     stars,
     townGateFacing: towards(townGate, TOWN_DIR),
+    ship, // { obj, setRepaired } - see ship.js
     update(t, dt) {
       ship.update(t);
       town.update(dt);

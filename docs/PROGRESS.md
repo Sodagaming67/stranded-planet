@@ -126,6 +126,13 @@
   - Warnings at 30 and 10. At 0 you lose 1 health every 2 seconds. If you faint from hunger you wake up in the hospital (they feed you up to 50).
   - Sleeping in your hotel bed costs 20 hunger (you wake up hungry).
 
+- **Fix the ship and fly home (2026-11-24)** - `src/ship.js`
+  - The big goal. Parts: 3 Hull plates (Blacksmith, 2 gold each), Copper wire (General Store, 1 gold), Star map (Library, 3 gold), Barrel of rocket fuel (Gun Shop, 3 gold), and a Power core that needs 20 crystals. Total: 13 gold + 20 crystals.
+  - Shops won't sell you more parts than the ship still needs. The checklist is in your bag (B).
+  - Walk up to the ship and press E: every part you carry (and up to 20 crystals) goes in, and it tells you what's still missing.
+  - When it's all in, the smoke stops and the engines glow blue. Press E at the ship: "Fly home!" or "Stay a bit longer". You can't take off while the police are after you.
+  - Flying home: the ship blasts off while the camera watches, then the win screen "YOU ESCAPED STRANDED PLANET!" (days and coins). "Keep playing on the planet" puts you back next to the ship, which stays fixed.
+
 ## Untested by a human
 - How the controls *feel* (speed, jump height, mouse sensitivity).
 - Camera can go inside trees or through house walls when it is right behind one.
