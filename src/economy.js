@@ -29,6 +29,9 @@ const BOOKS = [
 export const bookings = []; // hotel rooms the player is renting: { hotel, room, price, nights, paidThroughDay }
 export const bankAccount = { gold: 0, silver: 0 }; // coins kept safe in the bank
 export const ammo = { balls: 0 }; // lead balls for the old-time guns
+export const resources = { crystals: 0 }; // crystals you mined (see mining.js)
+export const CRYSTAL_PRICE = 2; // silver per crystal
+export const CRYSTAL_BUYERS = ['GENERAL STORE', 'BLACKSMITH'];
 const GUNS = ['Flintlock pistol', 'Blunderbuss', 'Long musket'];
 
 let player = null;
@@ -259,6 +262,19 @@ export function useItem(index) {
     return result(true, item.heal ? `You ${verb} the ${item.name.toLowerCase()}. +${item.heal} health.` : `You ${verb} the ${item.name.toLowerCase()}. You feel a little tingly!`);
   }
   return result(false, `You can't use the ${item.name.toLowerCase()} right now.`);
+}
+
+// The General Store and the Blacksmith buy your crystals.
+export function sellCrystals(worker) {
+  const building = worker?.workplace;
+  if (!CRYSTAL_BUYERS.includes(building)) return result(false, "They don't buy crystals here.");
+  const problem = cannotServe(worker, building);
+  if (problem) return result(false, problem);
+  const n = resources.crystals;
+  if (!n) return result(false, "You don't have any crystals. Mine them with a pickaxe outside town.");
+  resources.crystals = 0;
+  wallet.silver += n * CRYSTAL_PRICE;
+  return result(true, `${worker.name} buys your ${n} crystal${n === 1 ? '' : 's'} for ${n * CRYSTAL_PRICE} silver.`);
 }
 
 // A manager pays the player for finished work.

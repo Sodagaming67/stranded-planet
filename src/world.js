@@ -207,6 +207,9 @@ function createSky(scene) {
   return starMaterial;
 }
 
+// Crystal clusters you can mine (see mining.js). Each is its own object so it can disappear when mined.
+export const crystalClusters = []; // { obj, dir, collider }
+
 function scatterDecorations(things, rand) {
   const placed = [];
   const batch = new Batcher();
@@ -214,7 +217,7 @@ function scatterDecorations(things, rand) {
   const shipClear = toAngle(16);
   const townClear = toAngle(TOWN_EDGE + 2);
 
-  function scatter(count, make, sink) {
+  function scatter(count, make, sink, keep = false) {
     for (let n = 0, tries = 0; n < count && tries < count * 40; tries++) {
       const dir = randomDir(rand);
       if (dir.angleTo(SHIP_DIR) < shipClear || dir.angleTo(TOWN_DIR) < townClear || pathDistance(dir) < 3.5) continue;
@@ -223,15 +226,20 @@ function scatterDecorations(things, rand) {
       const [a, b] = tangentBasis(dir);
       const spin = rand() * Math.PI * 2;
       placeOn(obj, dir, a.multiplyScalar(Math.cos(spin)).addScaledVector(b, Math.sin(spin)), sink);
-      batch.add(obj);
       placed.push(dir);
       addCollider(obj.position.clone(), r, top, land);
+      if (keep) {
+        things.add(obj);
+        crystalClusters.push({ obj, dir, collider: colliders[colliders.length - 1] });
+      } else {
+        batch.add(obj);
+      }
       n++;
     }
   }
   scatter(85, makeTree, 0.1);
   scatter(55, makeRock, 0.15);
-  scatter(24, makeCrystals, 0.1);
+  scatter(30, makeCrystals, 0.1, true);
   batch.build(things);
 }
 

@@ -115,6 +115,11 @@
   - Knocked out at night (by zombies or police): you wake up in the hospital the next morning and lose the coins on you.
   - Sleeping in your hotel bed before midnight skips zombie night safely.
 
+- **Crystal mining (2026-11-24)** - `src/mining.js`
+  - 30 glowing crystal clusters in the wild land. Buy a Pickaxe (2 gold, General Store or Blacksmith) or a Better pickaxe (4 gold, Blacksmith).
+  - Stand next to a cluster and press E: the astronaut swings for 3 seconds (1.5 with the better pickaxe) with clanking sounds and gets 2-4 crystals (3-6 with the better one). The cluster disappears and grows back at 6 AM.
+  - Sell crystals to the General Store or Blacksmith workers (2 silver each). Your crystal count is in the bag (B).
+
 ## Untested by a human
 - How the controls *feel* (speed, jump height, mouse sensitivity).
 - Camera can go inside trees or through house walls when it is right behind one.

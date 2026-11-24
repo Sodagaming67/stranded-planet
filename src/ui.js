@@ -104,6 +104,10 @@ function talkOptions(npc) {
       options.push({ label: 'I want to quit this job', run: () => quitJob().message });
     }
   }
+  if (economy.CRYSTAL_BUYERS.includes(b) && npc.kind === 'worker' && npc.state === 'working') {
+    const n = economy.resources.crystals;
+    options.push({ label: `Sell my crystals (${n} × ${economy.CRYSTAL_PRICE} silver)`, run: () => economy.sellCrystals(npc).message });
+  }
   if (b === 'GUN SHOP') {
     options.push({ label: 'How do the guns work?', run: () => 'Buy a gun and some lead balls, then equip the gun from your bag. Aim with the crosshair and click to fire. Old guns are slow to reload! There is a shooting range with targets next to your crashed ship. And please, never aim at people. The police do not like that one bit!' });
   }
@@ -149,7 +153,7 @@ function showBag(said = '') {
   h.textContent = 'Your bag';
   const who = document.createElement('div');
   who.className = 'who';
-  who.textContent = `Wallet: ${economy.priceText(wallet)} · In the bank: ${economy.priceText(economy.bankAccount)} · Lead balls: ${economy.ammo.balls}`;
+  who.textContent = `Wallet: ${economy.priceText(wallet)} · In the bank: ${economy.priceText(economy.bankAccount)} · Lead balls: ${economy.ammo.balls} · Crystals: ${economy.resources.crystals}`;
   const say = document.createElement('div');
   say.className = 'say';
   say.textContent = said || (economy.inventory.length ? 'Click to eat, drink or read.' : 'Your bag is empty. Buy things from the aliens in town!');

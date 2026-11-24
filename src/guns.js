@@ -156,6 +156,18 @@ export function sound(kind, loud = 1) {
     tone.stop(now + 1.3);
     return;
   }
+  if (kind === 'clank') {
+    // A pickaxe hitting crystal.
+    const tone = audio.createOscillator();
+    tone.type = 'triangle';
+    tone.frequency.value = 1400 + Math.random() * 500;
+    gain.gain.setValueAtTime(0.15, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    tone.connect(gain);
+    tone.start(now);
+    tone.stop(now + 0.2);
+    return;
+  }
   const tone = audio.createOscillator();
   tone.type = kind === 'ding' ? 'triangle' : 'square';
   tone.frequency.value = kind === 'ding' ? 1100 : 220;

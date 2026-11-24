@@ -12,6 +12,7 @@ import { createNPCs, updateNPCs, nearestNPC, faceTowards, setGroundFinder } from
 import { initCrime, updateCrime, crimeAction, crimePrompt } from './crime.js';
 import { initLamps, updateLamps } from './lamps.js';
 import { initZombies, updateZombies } from './zombies.js';
+import { initMining, startMining, updateMining, miningPrompt, isMining } from './mining.js';
 import { initSleep, updateSleep, sleep, trySleep, sleepPrompt } from './sleep.js';
 import { initJobs, updateJobs, doTaskNear, taskNear, onJobMessage } from './jobs.js';
 import { ui, openTalk, openBag, closeUI, setPrompt, updateJobPanel } from './ui.js';
@@ -66,6 +67,7 @@ initCrime(scene, player, camera);
 initLamps(scene);
 initSleep(player);
 initZombies(scene, player);
+initMining();
 // Test shortcut: "&gun" starts you holding a musket with 10 lead balls.
 if (location.hash.startsWith('#test') && location.hash.includes('gun')) {
   inventory.push({ name: 'Long musket', from: 'GUN SHOP', kind: 'gun' });
@@ -239,6 +241,7 @@ addEventListener('keydown', (e) => {
     if (sleep.active) return;
     if (crimeAction(player.position)) return;
     if (trySleep(player.position)) return;
+    if (startMining(player.position)) return;
     if (doTaskNear(player.position)) return;
     const npc = nearestNPC(player.position, 3.2);
     if (npc?.controlled) {
@@ -257,6 +260,8 @@ function updatePrompt() {
   if (crimeText) return setPrompt(crimeText);
   const bedText = sleepPrompt(player.position);
   if (bedText) return setPrompt(bedText);
+  const mineText = miningPrompt(player.position);
+  if (mineText) return setPrompt(mineText);
   const task = taskNear(player.position);
   if (task) return setPrompt(`<b>E</b> ${task.label}`);
   const npc = nearestNPC(player.position, 3.2);
@@ -278,6 +283,7 @@ renderer.setAnimationLoop((now) => {
   if (ui.open || sleep.active) Object.assign(input, { forward: 0, right: 0, jump: false, dx: 0, dy: 0 });
   turnCamera(input);
   player.update(dt, input, camForward);
+  if (isMining()) player.hand.rotation.x = -1.6 + Math.sin(now / 1000 * 14) * 0.9; // swing the pickaxe
   followPlayer();
   clock.update(dt);
   world.update(now / 1000, dt);
@@ -286,6 +292,7 @@ renderer.setAnimationLoop((now) => {
   updateCrime(dt, ui.open);
   updateSleep(dt);
   updateZombies(dt);
+  updateMining(dt, player.position);
   updateGunHud();
   updateJobs(now / 1000);
   updateHud();
