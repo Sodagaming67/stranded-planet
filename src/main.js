@@ -14,6 +14,7 @@ import { initLamps, updateLamps } from './lamps.js';
 import { initZombies, updateZombies } from './zombies.js';
 import { initMining, startMining, updateMining, miningPrompt, isMining } from './mining.js';
 import { initHunger, updateHunger } from './hunger.js';
+import { initBarricades, barricadePrompt, pickUpBarricade } from './barricades.js';
 import { initShip, updateShip, useShip, shipPrompt, launchChoice, launching, cinematicTarget } from './ship.js';
 import { initSleep, updateSleep, sleep, trySleep, sleepPrompt } from './sleep.js';
 import { initJobs, updateJobs, doTaskNear, taskNear, onJobMessage } from './jobs.js';
@@ -72,6 +73,7 @@ initZombies(scene, player);
 initMining();
 initHunger(player);
 initShip(world.ship, player);
+initBarricades(scene, player);
 // Test shortcut: "&gun" starts you holding a musket with 10 lead balls.
 if (location.hash.startsWith('#test') && location.hash.includes('gun')) {
   inventory.push({ name: 'Long musket', from: 'GUN SHOP', kind: 'gun' });
@@ -246,6 +248,7 @@ addEventListener('keydown', (e) => {
     if (crimeAction(player.position)) return;
     if (trySleep(player.position)) return;
     if (startMining(player.position)) return;
+    if (pickUpBarricade(player.position)) return;
     if (useShip(player.position, () => openMenu((close) => launchChoice(close)))) return;
     if (doTaskNear(player.position)) return;
     const npc = nearestNPC(player.position, 3.2);
@@ -269,6 +272,8 @@ function updatePrompt() {
   if (mineText) return setPrompt(mineText);
   const shipText = shipPrompt(player.position);
   if (shipText) return setPrompt(shipText);
+  const barricadeText = barricadePrompt(player.position);
+  if (barricadeText) return setPrompt(barricadeText);
   const task = taskNear(player.position);
   if (task) return setPrompt(`<b>E</b> ${task.label}`);
   const npc = nearestNPC(player.position, 3.2);

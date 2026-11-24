@@ -10,6 +10,7 @@ import { setDoorsLocked, buildingAt } from './town.js';
 import { sound, policeShot } from './guns.js';
 import { hurtPlayer, clearLine, dropCoins } from './crime.js';
 import { sleep } from './sleep.js';
+import { barricades, smashBarricade } from './barricades.js';
 
 // Zombie night: at midnight every door in town slams shut and zombies crawl out of the ground.
 // They shuffle toward the player and hit hard when they get close. Lead balls kill them (the police help too).
@@ -28,6 +29,9 @@ const REACH = 1.7;
 const SEE_RANGE = 50;
 const POLICE_RANGE = 18;
 const POLICE_DAMAGE = 34; // police need 3 hits per zombie
+const BARRICADE_HIT = 20;
+// The giant zombie boss that rises at 2 AM.
+const BOSS = { name: 'Big Rotten', size: 2.3, health: 700, speed: 3, damage: 25, gold: 2, silver: 5 };
 
 let scene = null;
 let player = null;
@@ -103,26 +107,31 @@ function buildZombie() {
 const _up = new THREE.Vector3();
 const _off = new THREE.Vector3();
 
-function spawnZombie() {
+function spawnZombie(boss = false) {
   // Somewhere 25-50 steps from the player, outside the buildings.
   _up.copy(player.position).normalize();
   for (let tries = 0; tries < 20; tries++) {
     const side = new THREE.Vector3().randomDirection();
     side.addScaledVector(_up, -side.dot(_up)).normalize();
-    const angle = (25 + Math.random() * 25) / RADIUS;
+    const angle = (boss ? 40 : 25 + Math.random() * 25) / RADIUS;
     const dir = _up.clone().multiplyScalar(Math.cos(angle)).addScaledVector(side, Math.sin(angle)).normalize();
     if (buildingAt(dir)) continue;
     const look = buildZombie();
+    if (boss) look.group.scale.setScalar(BOSS.size);
     scene.add(look.group);
-    const runner = Math.random() < 0.2;
+    const runner = !boss && Math.random() < 0.2;
     zombies.push({
       ...look,
+      boss,
+      size: boss ? BOSS.size : 1,
+      damage: boss ? BOSS.damage : DAMAGE,
       pos: dir,
       height: heightAt(dir),
       rise: 1.5, // seconds left climbing out of the ground
       facing: new THREE.Vector3(),
-      health: HEALTH,
-      speed: runner ? 5.2 : 3.6,
+      health: boss ? BOSS.health : HEALTH,
+      maxHealth: boss ? BOSS.health : HEALTH,
+      speed: boss ? BOSS.speed : runner ? 5.2 : 3.6,
       phase: Math.random() * 6,
       hitIn: 0,
       lookIn: 0,
@@ -136,7 +145,7 @@ function spawnZombie() {
 }
 
 export function zombieChest(z, out) {
-  return out.copy(z.group.position).addScaledVector(z.pos, 1.3);
+  return out.copy(z.group.position).addScaledVector(z.pos, 1.3 * z.size);
 }
 
 // Called by guns.js when a lead ball hits a zombie. byPlayer: the player fired it (police shots count too, but no coins).
@@ -146,6 +155,10 @@ export function hurtZombie(z, damage, byPlayer) {
   z.sees = true;
   if (z.health > 0) return;
   z.dying = 2;
+  if (z.boss) {
+    dropCoins(z.pos, BOSS.silver, BOSS.gold);
+    announce(`${BOSS.name} crashes to the ground! It dropped ${BOSS.gold} gold and ${BOSS.silver} silver.`);
+  }
   if (byPlayer) {
     zombieNight.killed++;
     if (Math.random() < 0.5) dropCoins(z.pos, 1 + Math.floor(Math.random() * 3), 0);
@@ -192,6 +205,12 @@ export function initZombies(sceneRef, playerRef) {
   atHour(23, () => announce('The shops lock their doors at midnight... and that is when the zombies come out. Get somewhere safe or get ready to fight!'));
   atHour(0, startNight);
   atHour(6, endNight);
+  atHour(2, () => {
+    if (!zombieNight.active || sleep.active) return;
+    spawnZombie(true);
+    sound('groan', 1);
+    announce(`2 AM: the ground shakes... ${BOSS.name}, a GIANT zombie, has risen! It's slow but it hits HARD. Bring lots of lead balls!`);
+  });
   if (clock.hour < 6) startNight(); // the game was started in the middle of the night
 }
 
@@ -263,7 +282,22 @@ function updateZombie(z, dt) {
     z.sees = distance < SEE_RANGE && clearLine(zombieChest(z, new THREE.Vector3()), player.position.clone().addScaledVector(target, 1.3));
   }
   let moving = false;
-  if (distance > REACH * 0.8) {
+  const reach = REACH * (z.boss ? 1.8 : 1);
+  // A barricade right in front of a zombie: smash it instead of walking.
+  const wall = barricades.find((b) => b.group.position.distanceTo(z.group.position) < 1.7 * z.size);
+  if (wall && distance > reach) {
+    z.facing.copy(wall.dir).addScaledVector(z.pos, -wall.dir.dot(z.pos)).normalize();
+    z.hitIn -= dt;
+    if (z.hitIn <= 0) {
+      z.hitIn = HIT_EVERY;
+      z.arms.forEach((a) => (a.rotation.x = -2.2));
+      smashBarricade(wall, BARRICADE_HIT * (z.boss ? 3 : 1));
+    }
+    z.legs[0].rotation.x = 0;
+    z.legs[1].rotation.x = 0;
+    return;
+  }
+  if (distance > reach * 0.8) {
     // Far from the streets, or can see you: go straight for you. Otherwise follow the streets.
     const offStreet = nav.nodes[nearestStreet(z.pos)].dir.angleTo(z.pos) * RADIUS > 10;
     // Stuck against something for a while? Walk the streets instead of going straight.
@@ -293,16 +327,17 @@ function updateZombie(z, dt) {
   for (const other of zombies) {
     if (other === z || other.dying || other.rise > 0) continue;
     const gap = z.pos.angleTo(other.pos) * RADIUS;
-    if (gap > 0.01 && gap < 1) {
+    const room = (z.size + other.size) / 2;
+    if (gap > 0.01 && gap < room) {
       _axis.crossVectors(other.pos, z.pos).normalize();
-      z.pos.applyAxisAngle(_axis, ((1 - gap) * 0.5) / RADIUS).normalize();
+      z.pos.applyAxisAngle(_axis, ((room - gap) * 0.5) / RADIUS).normalize();
     }
   }
   z.hitIn -= dt;
-  if (distance < REACH && z.hitIn <= 0 && !sleep.active) {
-    z.hitIn = HIT_EVERY;
+  if (distance < reach && z.hitIn <= 0 && !sleep.active) {
+    z.hitIn = HIT_EVERY * (z.boss ? 1.5 : 1);
     z.arms.forEach((a) => (a.rotation.x = -2.2));
-    hurtPlayer(DAMAGE, 'zombie');
+    hurtPlayer(z.damage, 'zombie');
   }
   z.phase += dt * (moving ? 6 * (z.speed / 3.6) : 0);
   const swing = moving ? Math.sin(z.phase) * 0.5 : 0;
@@ -373,7 +408,9 @@ export function updateZombies(dt) {
     policeHelp(dt);
   }
   const alive = zombies.filter((z) => !z.dying).length;
-  const text = zombieNight.active ? `🧟 Zombie night until 6 AM · ${alive} zombie${alive === 1 ? '' : 's'} · you took down ${zombieNight.killed}` : '';
+  const boss = zombies.find((z) => z.boss && !z.dying);
+  const bossText = boss ? ` · ${BOSS.name}: ${Math.ceil((100 * boss.health) / boss.maxHealth)}%` : '';
+  const text = zombieNight.active ? `🧟 Zombie night until 6 AM · ${alive} zombie${alive === 1 ? '' : 's'} · you took down ${zombieNight.killed}${bossText}` : '';
   if (text !== shownHud) {
     shownHud = text;
     hudEl.textContent = text;

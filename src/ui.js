@@ -5,6 +5,7 @@ import { JOBS, job, startJob, finishJob, quitJob } from './jobs.js';
 import { introduce, describeDay, whereGoing, randomTip, timeText } from './npcs.js';
 import { arsenal, equip, holster } from './guns.js';
 import { shipChecklist, shipFixed } from './ship.js';
+import { placeBarricade } from './barricades.js';
 
 // Talking to aliens (click an option), the bag, the "Press E" prompt, and the job checklist.
 
@@ -167,6 +168,10 @@ function showBag(said = '') {
     row.append(name);
     const verb = { food: 'Eat', drink: 'Drink', book: 'Read' }[item.kind];
     if (verb) row.append(button(verb, () => showBag(economy.useItem(i).message)));
+    if (item.kind === 'barricade') row.append(button('Place', () => {
+      economy.announce(placeBarricade());
+      closeUI(true);
+    }));
     if (item.kind === 'gun') {
       const holding = arsenal.equipped === item.name;
       row.append(button(holding ? 'Put away' : 'Equip', () => showBag(holding ? holster() : equip(item.name))));

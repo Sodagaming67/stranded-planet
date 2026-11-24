@@ -8,7 +8,7 @@ export const SERVICES = {
   'GENERAL STORE': {
     service: 'Sells supplies',
     stock: ['tool', 'sack', 'box', 'candle', 'pot'],
-    sells: [item('Rope', 0, 3), item('Lantern', 0, 8), item('Backpack', 1, 2), item('Water flask', 0, 4), item('Pickaxe', 2, 0), item('Copper wire', 1, 0)],
+    sells: [item('Rope', 0, 3), item('Lantern', 0, 8), item('Backpack', 1, 2), item('Water flask', 0, 4), item('Pickaxe', 2, 0), item('Copper wire', 1, 0), item('Wooden barricade', 0, 6)],
   },
   BAKERY: {
     service: 'Sells baked food',

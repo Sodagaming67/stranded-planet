@@ -275,7 +275,7 @@ function nearTarget(pos) {
 }
 
 function nearAlien(pos) {
-  if (zombies.some((z) => !z.dying && zombieChest(z, _hitTarget).distanceTo(pos) < 1)) return true;
+  if (zombies.some((z) => !z.dying && zombieChest(z, _hitTarget).distanceTo(pos) < z.size)) return true;
   return npcs.some((npc) => npc.group.visible && !npc.dead && _hitTarget.copy(npc.group.position).addScaledVector(npc.pos, 1.2).distanceTo(pos) < 1);
 }
 
@@ -309,7 +309,7 @@ function checkAliens(pos, ball) {
 
 function checkZombies(pos, ball) {
   for (const z of zombies) {
-    if (z.dying || zombieChest(z, _hitTarget).distanceTo(pos) > 1) continue;
+    if (z.dying || zombieChest(z, _hitTarget).distanceTo(pos) > z.size) continue;
     addPuff(pos, smoke(0.8), 0.5, 0.12, 0.5);
     hurtZombie(z, ball.damage, !ball.police);
     return true;

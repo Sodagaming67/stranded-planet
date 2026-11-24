@@ -230,6 +230,7 @@ function makeItem(name, from) {
   if (FOOD[name] !== undefined) return { name, from, kind: 'food', heal: FOOD[name] };
   if (DRINKS[name] !== undefined) return { name, from, kind: 'drink', heal: DRINKS[name] };
   if (isShipPart(name)) return { name, from, kind: 'part' };
+  if (name === 'Wooden barricade') return { name, from, kind: 'barricade' };
   if (name === 'Storybook') return { name, from, kind: 'book', ...BOOKS[inventory.length % BOOKS.length], owned: true };
   return { name, from, kind: 'thing' };
 }
