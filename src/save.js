@@ -11,7 +11,7 @@ import { arsenal, equip } from './guns.js';
 // Saving: the game saves itself every 15 seconds and when you close the tab, in this browser (localStorage).
 // Next time you open the game, you carry on where you left off. "Start a new game" on the start screen wipes it.
 // Saved: coins, bank, bag, lead balls, crystals, hotel rooms, the time, where you are, health, hunger,
-// ship repairs, barricades and which crystals are mined. Not saved: a job you are halfway through, police chases.
+// gold paid for ship repairs, barricades and which crystals are mined. Not saved: a job you are halfway through, police chases.
 
 const KEY = 'stranded-planet-save-v1';
 const EVERY = 15;
@@ -64,12 +64,11 @@ export function loadRest(save, playerRef) {
     if (room) bookings.push({ hotel: b.hotel, room, price: b.price, nights: b.nights, paidThroughDay: b.paidThroughDay });
   }
   if (save.player) {
-    player.teleport(new THREE.Vector3().fromArray(save.player.pos));
+    player.teleport(new THREE.Vector3().fromArray(save.player.pos), save.player.radius ? save.player.radius + 0.3 : null);
     player.health = save.player.health;
     player.hunger = save.player.hunger;
   }
-  fill(shipState.installed, save.ship?.installed);
-  shipState.crystals = save.ship?.crystals ?? 0;
+  shipState.paid = save.ship?.paid ?? 0;
   shipState.launches = save.ship?.launches ?? 0;
   refreshShip();
   for (const b of save.barricades ?? []) addBarricade(new THREE.Vector3().fromArray(b.dir), new THREE.Vector3().fromArray(b.facing), b.health);
@@ -95,7 +94,7 @@ export function saveGame() {
     crystals: resources.crystals,
     bookings: bookings.map((b) => ({ hotel: b.hotel, room: b.room.number, price: b.price, nights: b.nights, paidThroughDay: b.paidThroughDay })),
     clock: { day: clock.day, minutes: clock.minutes },
-    player: { pos: player.position.clone().normalize().toArray(), health: player.health, hunger: player.hunger },
+    player: { pos: player.position.clone().normalize().toArray(), radius: player.position.length(), health: player.health, hunger: player.hunger },
     ship: shipState,
     barricades: barricades.map((b) => ({ dir: b.dir.toArray(), facing: b.facing.toArray(), health: b.health })),
     mined: crystalClusters.map((c) => !c.obj.visible),

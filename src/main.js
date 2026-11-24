@@ -15,6 +15,7 @@ import { initZombies, updateZombies } from './zombies.js';
 import { initMining, startMining, updateMining, miningPrompt, isMining } from './mining.js';
 import { initHunger, updateHunger } from './hunger.js';
 import { readSave, loadClock, loadRest, initSave, updateSave, stopSaving, deleteSave, hasSave } from './save.js';
+import { initMines, updateMines, undergroundIn, roofTop } from './mines.js';
 import { initBarricades, barricadePrompt, pickUpBarricade } from './barricades.js';
 import { initShip, updateShip, useShip, shipPrompt, launchChoice, launching, cinematicTarget } from './ship.js';
 import { initSleep, updateSleep, sleep, trySleep, sleepPrompt } from './sleep.js';
@@ -74,6 +75,7 @@ initCrime(scene, player, camera);
 initLamps(scene);
 initSleep(player);
 initZombies(scene, player);
+initMines(scene, player);
 initMining();
 initHunger(player);
 initShip(world.ship, player);
@@ -123,6 +125,11 @@ function followPlayer() {
   const camDir = camera.position.clone().normalize();
   const minHeight = RADIUS + heightAt(camDir) + 0.5;
   if (camera.position.length() < minHeight) camera.position.setLength(minHeight);
+  // Down in a mine: keep the camera under the rock roof.
+  if (undergroundIn(player.position)) {
+    const roof = roofTop(camDir);
+    if (roof !== null && camera.position.length() > roof - 0.7) camera.position.setLength(Math.max(minHeight, roof - 0.7));
+  }
   camera.up.copy(up);
   camera.lookAt(cinematicTarget() ?? lookAt);
 
@@ -133,6 +140,7 @@ function followPlayer() {
 }
 
 // Day and night: the sun rises at 6 AM, is highest at noon and sets at 6 PM. At night a soft blue moonlight shines.
+const CAVE = new THREE.Color('#050404');
 const SKY = {
   day: new THREE.Color('#7fb2e6'),
   night: new THREE.Color('#060a1a'),
@@ -145,7 +153,9 @@ const SKY = {
   groundNight: new THREE.Color('#1a1530'),
 };
 
+let underground = 0; // 0 = outside, 1 = deep in a mine (it gets dark)
 function updateDaylight() {
+  underground += ((undergroundIn(player.position) ? 1 : 0) - underground) * 0.05;
   const angle = ((clock.minutes / 60 - 6) / 12) * Math.PI;
   const height = Math.sin(angle);
   const day = THREE.MathUtils.smoothstep(height, -0.12, 0.3);
@@ -161,6 +171,9 @@ function updateDaylight() {
   skyLight.groundColor.copy(SKY.groundNight).lerp(SKY.groundDay, day);
   scene.background.copy(SKY.night).lerp(SKY.day, day).lerp(SKY.dusk, dusk * 0.45);
   world.stars.opacity = 1 - day;
+  sun.intensity *= 1 - 0.93 * underground;
+  skyLight.intensity *= 1 - 0.8 * underground;
+  scene.background.lerp(CAVE, underground);
   setNightGlow(1 - day);
   updateLamps(1 / 60, player.position, 1 - day);
 }
@@ -217,7 +230,7 @@ const testMode = location.hash.startsWith('#test');
 const isPlaying = () => testMode || ui.open || !!document.pointerLockElement || launching();
 if (testMode) {
   hint.style.display = 'none';
-  window.__game = { camera, player }; // for automatic tests only
+  window.__game = { camera, player, camForward }; // for automatic tests only
 }
 
 renderer.domElement.addEventListener('click', () => {
@@ -321,6 +334,7 @@ renderer.setAnimationLoop((now) => {
   updateCrime(dt, ui.open);
   updateSleep(dt);
   updateZombies(dt);
+  updateMines(dt);
   updateMining(dt, player.position);
   updateShip(dt);
   updateSave(dt);

@@ -1,26 +1,16 @@
-import { inventory, resources, announce } from './economy.js';
+import { announce } from './economy.js';
 import { wallet } from './money.js';
 import { clock } from './clock.js';
 import { sound } from './guns.js';
 import { crime } from './crime.js';
 
 // The big goal: fix the crashed ship and fly home (or choose to stay).
-// Buy the parts in town, bring them to the ship and press E to put them in.
-// The power core needs 20 crystals (mine them with a pickaxe).
+// Fixing it costs a LOT of gold. Walk up to the ship and press E to put in the coins you carry
+// (gold, plus silver: 10 silver = 1 gold). Pay a bit at a time if you like.
 
-export const SHIP_PARTS = {
-  'Hull plate': { need: 3, where: 'Blacksmith' },
-  'Copper wire': { need: 1, where: 'General Store' },
-  'Star map': { need: 1, where: 'Library' },
-  'Barrel of rocket fuel': { need: 1, where: 'Gun Shop' },
-};
-export const CORE_CRYSTALS = 20;
+export const REPAIR_GOLD = 150;
 
-export const shipState = {
-  installed: Object.fromEntries(Object.keys(SHIP_PARTS).map((k) => [k, 0])),
-  crystals: 0,
-  launches: 0,
-};
+export const shipState = { paid: 0, launches: 0 };
 
 const REACH = 9;
 let ship = null; // { obj, setRepaired }
@@ -28,24 +18,11 @@ let player = null;
 let launch = null; // { t, start }
 const overlay = document.createElement('div');
 
-export const isShipPart = (name) => name in SHIP_PARTS;
+export const shipFixed = () => shipState.paid >= REPAIR_GOLD;
 
-// How many of this part you still need (counting the ones already in your bag).
-export function partStillNeeded(name) {
-  const part = SHIP_PARTS[name];
-  if (!part) return 0;
-  const carried = inventory.filter((i) => i.name === name).length;
-  return Math.max(0, part.need - shipState.installed[name] - carried);
-}
-
-export const shipFixed = () =>
-  Object.entries(SHIP_PARTS).every(([k, p]) => shipState.installed[k] >= p.need) && shipState.crystals >= CORE_CRYSTALS;
-
-// A short checklist, e.g. "Hull plate 1/3 (Blacksmith) · Power core 5/20 crystals".
+// For the bag: how far along the repairs are.
 export function shipChecklist() {
-  const parts = Object.entries(SHIP_PARTS).map(([k, p]) => `${shipState.installed[k] >= p.need ? '✔' : '◆'} ${k} ${shipState.installed[k]}/${p.need} (${p.where})`);
-  parts.push(`${shipState.crystals >= CORE_CRYSTALS ? '✔' : '◆'} Power core ${shipState.crystals}/${CORE_CRYSTALS} crystals`);
-  return parts;
+  return [`${shipFixed() ? '✔' : '◆'} Repairs paid: ${shipState.paid}/${REPAIR_GOLD} gold`];
 }
 
 export function initShip(shipRef, playerRef) {
@@ -68,42 +45,34 @@ const near = (position) => ship.obj.position.distanceTo(position) < REACH;
 export function shipPrompt(position) {
   if (!ship || launch || !near(position)) return '';
   if (shipFixed()) return '<b>E</b> 🚀 The ship is fixed! Get in';
-  const done = shipChecklist().filter((l) => l.startsWith('✔')).length;
-  return `<b>E</b> Fix the ship (${done}/${shipChecklist().length} done)`;
+  return `<b>E</b> Pay gold to fix the ship (${shipState.paid}/${REPAIR_GOLD} gold)`;
 }
 
-// Press E next to the ship: put in every part you carry, then show what is still missing.
+// Press E next to the ship: pay in the coins you carry.
 export function useShip(position, openChoice) {
   if (!ship || launch || !near(position)) return false;
   if (shipFixed()) {
     openChoice();
     return true;
   }
-  const added = [];
-  for (const name of Object.keys(SHIP_PARTS)) {
-    while (shipState.installed[name] < SHIP_PARTS[name].need) {
-      const i = inventory.findIndex((it) => it.name === name);
-      if (i < 0) break;
-      inventory.splice(i, 1);
-      shipState.installed[name]++;
-      added.push(name.toLowerCase());
-    }
+  const left = REPAIR_GOLD - shipState.paid;
+  const gold = Math.min(left, wallet.gold);
+  const fromSilver = Math.min(left - gold, Math.floor(wallet.silver / 10));
+  if (gold + fromSilver === 0) {
+    announce(`Fixing the ship costs ${REPAIR_GOLD} gold (${left} still to pay). Mine crystals in the mines and sell them, do jobs in town... and bring gold here!`);
+    return true;
   }
-  const crystals = Math.min(resources.crystals, CORE_CRYSTALS - shipState.crystals);
-  if (crystals > 0) {
-    resources.crystals -= crystals;
-    shipState.crystals += crystals;
-    added.push(`${crystals} crystals`);
-  }
+  wallet.gold -= gold;
+  wallet.silver -= fromSilver * 10;
+  shipState.paid += gold + fromSilver;
   refreshShip();
-  if (added.length) sound('clank');
+  sound('clank');
   if (shipFixed()) {
     sound('ding');
     announce('THE SHIP IS FIXED! The engines are glowing. Press E at the ship when you are ready to decide: fly home, or stay?');
     return true;
   }
-  const missing = shipChecklist().filter((l) => l.startsWith('◆')).map((l) => l.slice(2));
-  announce(`${added.length ? `You put in: ${added.join(', ')}. ` : ''}Still needed: ${missing.join(' · ')}`);
+  announce(`You paid ${gold + fromSilver} gold for repairs${fromSilver ? ` (${fromSilver * 10} silver of it)` : ''}. ${shipState.paid}/${REPAIR_GOLD} gold paid, ${REPAIR_GOLD - shipState.paid} to go.`);
   return true;
 }
 

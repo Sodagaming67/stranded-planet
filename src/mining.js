@@ -5,7 +5,7 @@ import { sound } from './guns.js';
 
 // Mining: stand next to a glowing crystal cluster with a pickaxe in your bag and press E.
 // Mining takes a few seconds (faster with the better pickaxe). The cluster disappears and grows back at 6 AM.
-// Sell crystals at the General Store or the Blacksmith, or use 20 of them to power your ship.
+// The crystals are all down in the underground mines (see mines.js). Sell them at the General Store or the Blacksmith.
 
 const REACH = 2.6;
 const TOOLS = {
@@ -82,7 +82,7 @@ export function updateMining(dt, position) {
   mining.cluster.collider.off = true;
   mining = null;
   sound('ding');
-  announce(`You mined ${got} crystals! You have ${resources.crystals}. Sell them at the General Store or Blacksmith (2 silver each), or use 20 to power your ship.`);
+  announce(`You mined ${got} crystals! You have ${resources.crystals}. Sell them at the General Store or Blacksmith (5 silver each).`);
 }
 
 export const isMining = () => !!mining;

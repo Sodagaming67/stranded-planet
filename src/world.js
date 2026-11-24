@@ -28,12 +28,54 @@ const waves = Array.from({ length: 18 }, (_, i) => ({
   ph: waveRand() * Math.PI * 2,
 }));
 
-export function heightAt(dir) {
+// The ground height without the mines dug into it.
+export function naturalHeight(dir) {
   let h = 0;
   for (const w of waves) h += w.a * Math.sin(w.k * dir.dot(w.d) + w.ph);
   const fromTown = dir.angleTo(TOWN_DIR) * RADIUS;
   h *= Math.min(away(dir, SHIP_DIR, 4, 12), THREE.MathUtils.smoothstep(fromTown, TOWN_CORE, TOWN_EDGE));
   return fromTown < TOWN_CORE ? h + townHeight(dir) : h;
+}
+
+export function heightAt(dir) {
+  return naturalHeight(dir) - mineCarve(dir);
+}
+
+// ---------- Underground mines ----------
+// Each mine is a pit dug MINE_DEPTH below the ground, with a ramp (trench) leading down into it.
+// mines.js puts a rocky roof over the pit, so inside it is a dark cave. All the crystals are down there.
+
+export const MINE_RADIUS = 11; // flat cave floor out to about here
+export const MINE_DEPTH = 7;
+export const MINE_ROOF = MINE_RADIUS + 1.4; // the roof covers this far
+const RAMP = 12;
+const RAMP_HALF = 2.2;
+export const MINES = []; // { name, center, out, side }
+
+// How deep the ground is dug out at this spot (0 = not in a mine).
+export function mineCarve(dir) {
+  let carve = 0;
+  for (const m of MINES) {
+    const dot = dir.dot(m.center);
+    if (dot < 0.8) continue;
+    const d = Math.acos(Math.min(1, dot)) * RADIUS;
+    if (d > MINE_RADIUS + RAMP + 3) continue;
+    const pit = 1 - THREE.MathUtils.smoothstep(d, MINE_RADIUS - 2.5, MINE_RADIUS + 0.5);
+    const along = dir.dot(m.out) * RADIUS;
+    const side = Math.abs(dir.dot(m.side)) * RADIUS;
+    let ramp = 0;
+    if (along > 0) {
+      const slope = THREE.MathUtils.clamp(1 - (along - (MINE_RADIUS - 2.5)) / (RAMP + 2.5), 0, 1);
+      ramp = slope * (1 - THREE.MathUtils.smoothstep(side, RAMP_HALF, RAMP_HALF + 1.4));
+    }
+    carve = Math.max(carve, Math.max(pit, ramp) * MINE_DEPTH);
+  }
+  return carve;
+}
+
+// Which mine (if any) this spot is in, including its ramp.
+export function mineAt(dir, extra = 0) {
+  return MINES.find((m) => dir.angleTo(m.center) * RADIUS < MINE_RADIUS + RAMP + extra) ?? null;
 }
 
 const PATH_NORMAL = new THREE.Vector3().crossVectors(SHIP_DIR, TOWN_DIR).normalize();
@@ -42,6 +84,22 @@ const PATH_ANGLE = SHIP_DIR.angleTo(TOWN_DIR);
 function pathDistance(dir) {
   if (dir.angleTo(SHIP_DIR) + dir.angleTo(TOWN_DIR) > PATH_ANGLE + 0.02) return Infinity;
   return Math.asin(Math.min(1, Math.abs(dir.dot(PATH_NORMAL)))) * RADIUS;
+}
+
+// Pick 3 spots in the wild land for the mines: away from the ship, the town, the dirt road and each other.
+{
+  const rand = makeRandom(31337);
+  const names = ['Glowstone Mine', 'Deep Hollow Mine', 'Old Shaft Mine'];
+  for (let tries = 0; MINES.length < 3 && tries < 5000; tries++) {
+    const center = randomDir(rand);
+    if (center.angleTo(SHIP_DIR) * RADIUS < 34) continue;
+    if (center.angleTo(TOWN_DIR) * RADIUS < TOWN_EDGE + 15) continue;
+    if (pathDistance(center) < 26) continue;
+    if (MINES.some((m) => m.center.angleTo(center) * RADIUS < 52)) continue;
+    const out = towards(center, SHIP_DIR);
+    const side = new THREE.Vector3().crossVectors(center, out).normalize();
+    MINES.push({ name: names[MINES.length], center, out, side });
+  }
 }
 
 function placeOn(obj, dir, facing, sink = 0) {
@@ -68,6 +126,7 @@ function createPlanet() {
   }
 
   const scorch = new THREE.Color('#3d3230');
+  const caveRock = new THREE.Color('#5a4f47');
   const dirt = new THREE.Color('#9c7a52');
   const colors = new Float32Array(positions.length);
   const c = new THREE.Color();
@@ -82,6 +141,8 @@ function createPlanet() {
     grassColor((heights[i] + heights[i + 1] + heights[i + 2]) / 3, c);
     if (pathDistance(center) < 1.6) c.lerp(dirt, 0.85);
     c.lerp(scorch, 0.85 * (1 - away(center, SHIP_DIR, 1.6, 4.8)));
+    const dug = mineCarve(center) / MINE_DEPTH;
+    if (dug > 0.05) c.lerp(caveRock, Math.min(1, dug * 1.5));
     c.offsetHSL((rand() - 0.5) * 0.02, 0, (rand() - 0.5) * 0.05);
     for (let j = 0; j < 3; j++) c.toArray(colors, (i + j) * 3);
   }
@@ -235,7 +296,7 @@ function scatterDecorations(things, rand) {
   function scatter(count, make, sink, keep = false) {
     for (let n = 0, tries = 0; n < count && tries < count * 40; tries++) {
       const dir = randomDir(rand);
-      if (dir.angleTo(SHIP_DIR) < shipClear || dir.angleTo(TOWN_DIR) < townClear || pathDistance(dir) < 3.5) continue;
+      if (dir.angleTo(SHIP_DIR) < shipClear || dir.angleTo(TOWN_DIR) < townClear || pathDistance(dir) < 3.5 || mineAt(dir, 3)) continue;
       if (placed.some((p) => p.angleTo(dir) < minGap)) continue;
       const { obj, r, top, land } = make(rand);
       const [a, b] = tangentBasis(dir);
@@ -254,8 +315,28 @@ function scatterDecorations(things, rand) {
   }
   scatter(85, makeTree, 0.1);
   scatter(55, makeRock, 0.15);
-  scatter(30, makeCrystals, 0.1, true);
   batch.build(things);
+
+  // All the crystals are down in the mines: 10 clusters on each cave floor.
+  for (const m of MINES) {
+    const spots = [];
+    for (let tries = 0; spots.length < 10 && tries < 400; tries++) {
+      const a = rand() * Math.PI * 2;
+      const r = 2.5 + rand() * (MINE_RADIUS - 6);
+      const dir = m.center.clone().multiplyScalar(Math.cos(r / RADIUS))
+        .addScaledVector(m.out, Math.cos(a) * Math.sin(r / RADIUS))
+        .addScaledVector(m.side, Math.sin(a) * Math.sin(r / RADIUS)).normalize();
+      if (Math.cos(a) > 0.7) continue; // keep the way in from the ramp clear
+      if (spots.some((s) => s.angleTo(dir) * RADIUS < 3)) continue;
+      spots.push(dir);
+      const { obj, r: cr, top, land } = makeCrystals(rand);
+      const [ta, tb] = tangentBasis(dir);
+      placeOn(obj, dir, ta.multiplyScalar(Math.cos(a)).addScaledVector(tb, Math.sin(a)), 0.1);
+      things.add(obj);
+      addCollider(obj.position.clone(), cr, top, land);
+      crystalClusters.push({ obj, dir, collider: colliders[colliders.length - 1], mine: m });
+    }
+  }
 }
 
 export function createWorld(scene) {

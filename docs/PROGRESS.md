@@ -144,6 +144,15 @@
   - "Start a new game" button on the start screen (only shows when there is a save) wipes the save after asking.
   - Test links (`#test...`) never load or save, so testing doesn't mess up your real game.
 
+- **Underground mines + gold ship repair (2026-11-24)** - `src/mines.js`
+  - 3 mines in the wild land: Glowstone Mine, Deep Hollow Mine, Old Shaft Mine. Each is a pit 7 steps deep under a rocky roof (you can walk on top of the roof). A ramp with mine-cart rails leads down to a timber entrance with the mine's name on it.
+  - Inside: dark (daylight fades as you go under the roof), 6 support beams with lanterns that are always lit, and 10 crystal clusters. ALL crystals are in the mines now (none on the surface).
+  - Mine zombies: 4 per mine, same look and fighting as zombie night, there day and night. They wander slowly until you come within 7 steps (or shoot them), then chase you. They hit for 8. They never leave their cave. When killed, a new one crawls out every 40 seconds (never right next to you). Half drop 1-3 silver.
+  - At night, if you're down in a mine, the night zombies come to the top of its ramp and then down after you. They walk over the roofs, not through them.
+  - The camera stays under the roof while you're in a mine.
+  - Ship repair is now 150 gold (no more parts). Press E at the ship to pay with the coins you carry (silver counts: 10 silver = 1 gold). You can pay a bit at a time.
+  - Crystals sell for 5 silver each (paid in gold + silver).
+
 ## Untested by a human
 - How the controls *feel* (speed, jump height, mouse sensitivity).
 - Camera can go inside trees or through house walls when it is right behind one.
@@ -153,7 +162,8 @@
 - Is the night bright enough now? Light strength is at the top of `src/lamps.js`.
 - Small robbery with no police nearby (the "someone told the police later" part was not tested automatically).
 - Saving: close the game in the middle of something and open it again. Does everything come back?
-- Is the ship goal (13 gold + 20 crystals) too expensive or too cheap?
+- Is 150 gold for the ship too much or too little? (`REPAIR_GOLD` in `src/ship.js`)
+- Mines: how do the mine zombies feel? Too many, too few? (`ZOMBIES_PER_MINE` in `src/mines.js`, `MINE_NOTICE` in `src/zombies.js`)
 - Barricades: does placing them in front of you feel right? Can you trap zombies behind them?
 - Zombie night: too hard or too easy? Numbers are at the top of `src/zombies.js` (how many, how fast, damage).
 - Police run straight at you when they can see you, so they might sometimes clip through a corner of a building.

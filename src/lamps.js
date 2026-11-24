@@ -41,5 +41,6 @@ export function updateLamps(dt, playerPosition, night) {
       light.userData.full = look.intensity;
     });
   }
-  for (const light of pool) light.intensity = light.userData.lamp ? light.userData.full * night : 0;
+  // Mine lanterns (always) burn day and night; the others only light up as it gets dark.
+  for (const light of pool) light.intensity = light.userData.lamp ? light.userData.full * (light.userData.lamp.always ? 1 : night) : 0;
 }

@@ -7,7 +7,6 @@ import { SERVICES, isOpenAt } from './services.js';
 import { clock, atHour } from './clock.js';
 import { buildingServices } from './town.js';
 import { feed } from './hunger.js';
-import { isShipPart, partStillNeeded } from './ship.js';
 
 export const NIGHTLY_CHARGE_HOUR = 21; // hotels charge for the night at 9:00 PM
 
@@ -32,7 +31,7 @@ export const bookings = []; // hotel rooms the player is renting: { hotel, room,
 export const bankAccount = { gold: 0, silver: 0 }; // coins kept safe in the bank
 export const ammo = { balls: 0 }; // lead balls for the old-time guns
 export const resources = { crystals: 0 }; // crystals you mined (see mining.js)
-export const CRYSTAL_PRICE = 2; // silver per crystal
+export const CRYSTAL_PRICE = 5; // silver per crystal (paid in gold where it adds up: 10 silver = 1 gold)
 export const CRYSTAL_BUYERS = ['GENERAL STORE', 'BLACKSMITH'];
 const GUNS = ['Flintlock pistol', 'Blunderbuss', 'Long musket'];
 
@@ -112,7 +111,6 @@ export function sell(worker, building, offerName) {
   if (offerName === 'Borrow a book') return borrowBook(worker);
   if (GUNS.includes(offerName) && inventory.some((i) => i.name === offerName)) return result(false, `You already have a ${offerName.toLowerCase()}.`);
   if (offerName === 'Library card' && inventory.some((i) => i.name === 'Library card')) return result(false, 'You already have a library card.');
-  if (isShipPart(offerName) && partStillNeeded(offerName) <= 0) return result(false, `Your ship doesn't need any more of those.`);
   if (!pay(offer)) return result(false, `You need ${priceText(offer)} for ${offerName.toLowerCase()}.`);
 
   const paid = `You paid ${priceText(offer)}.`;
@@ -229,7 +227,6 @@ export function alienJobs() {
 function makeItem(name, from) {
   if (FOOD[name] !== undefined) return { name, from, kind: 'food', heal: FOOD[name] };
   if (DRINKS[name] !== undefined) return { name, from, kind: 'drink', heal: DRINKS[name] };
-  if (isShipPart(name)) return { name, from, kind: 'part' };
   if (name === 'Wooden barricade') return { name, from, kind: 'barricade' };
   if (name === 'Storybook') return { name, from, kind: 'book', ...BOOKS[inventory.length % BOOKS.length], owned: true };
   return { name, from, kind: 'thing' };
@@ -283,8 +280,11 @@ export function sellCrystals(worker) {
   const n = resources.crystals;
   if (!n) return result(false, "You don't have any crystals. Mine them with a pickaxe outside town.");
   resources.crystals = 0;
-  wallet.silver += n * CRYSTAL_PRICE;
-  return result(true, `${worker.name} buys your ${n} crystal${n === 1 ? '' : 's'} for ${n * CRYSTAL_PRICE} silver.`);
+  const total = n * CRYSTAL_PRICE;
+  const paid = { gold: Math.floor(total / SILVER_PER_GOLD), silver: total % SILVER_PER_GOLD };
+  wallet.gold += paid.gold;
+  wallet.silver += paid.silver;
+  return result(true, `${worker.name} buys your ${n} crystal${n === 1 ? '' : 's'} for ${priceText(paid)}.`);
 }
 
 // A manager pays the player for finished work.

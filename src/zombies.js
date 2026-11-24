@@ -11,6 +11,11 @@ import { sound, policeShot } from './guns.js';
 import { hurtPlayer, clearLine, dropCoins } from './crime.js';
 import { sleep } from './sleep.js';
 import { barricades, smashBarricade } from './barricades.js';
+import { groundFor, undergroundIn } from './mines.js';
+import { mineAt, MINE_RADIUS, MINE_ROOF } from './world.js';
+
+// Mine zombies (z.mine is set) live in the underground mines day and night, look and fight the same,
+// but stay inside their cave: they shuffle around slowly until you come down, then chase you.
 
 // Zombie night: at midnight every door in town slams shut and zombies crawl out of the ground.
 // They shuffle toward the player and hit hard when they get close. Lead balls kill them (the police help too).
@@ -30,6 +35,9 @@ const SEE_RANGE = 50;
 const POLICE_RANGE = 18;
 const POLICE_DAMAGE = 34; // police need 3 hits per zombie
 const BARRICADE_HIT = 20;
+const MINE_NOTICE = 7; // mine zombies start chasing you this close
+const MINE_DAMAGE = 8;
+const MINE_SPEED = 3.1;
 // The giant zombie boss that rises at 2 AM.
 const BOSS = { name: 'Big Rotten', size: 2.3, health: 700, speed: 3, damage: 25, gold: 2, silver: 5 };
 
@@ -107,31 +115,33 @@ function buildZombie() {
 const _up = new THREE.Vector3();
 const _off = new THREE.Vector3();
 
-function spawnZombie(boss = false) {
+export function spawnZombie(boss = false, at = null, mine = null) {
   // Somewhere 25-50 steps from the player, outside the buildings.
   _up.copy(player.position).normalize();
   for (let tries = 0; tries < 20; tries++) {
     const side = new THREE.Vector3().randomDirection();
     side.addScaledVector(_up, -side.dot(_up)).normalize();
     const angle = (boss ? 40 : 25 + Math.random() * 25) / RADIUS;
-    const dir = _up.clone().multiplyScalar(Math.cos(angle)).addScaledVector(side, Math.sin(angle)).normalize();
-    if (buildingAt(dir)) continue;
+    const dir = at ? at.clone() : _up.clone().multiplyScalar(Math.cos(angle)).addScaledVector(side, Math.sin(angle)).normalize();
+    if (!at && (buildingAt(dir) || mineAt(dir, 2))) continue;
     const look = buildZombie();
     if (boss) look.group.scale.setScalar(BOSS.size);
     scene.add(look.group);
-    const runner = !boss && Math.random() < 0.2;
+    const runner = !boss && !mine && Math.random() < 0.2;
     zombies.push({
       ...look,
       boss,
+      mine,
       size: boss ? BOSS.size : 1,
-      damage: boss ? BOSS.damage : DAMAGE,
+      damage: boss ? BOSS.damage : mine ? MINE_DAMAGE : DAMAGE,
       pos: dir,
       height: heightAt(dir),
       rise: 1.5, // seconds left climbing out of the ground
       facing: new THREE.Vector3(),
       health: boss ? BOSS.health : HEALTH,
       maxHealth: boss ? BOSS.health : HEALTH,
-      speed: boss ? BOSS.speed : runner ? 5.2 : 3.6,
+      speed: boss ? BOSS.speed : mine ? MINE_SPEED : runner ? 5.2 : 3.6,
+      baseSpeed: boss ? BOSS.speed : mine ? MINE_SPEED : runner ? 5.2 : 3.6,
       phase: Math.random() * 6,
       hitIn: 0,
       lookIn: 0,
@@ -159,8 +169,8 @@ export function hurtZombie(z, damage, byPlayer) {
     dropCoins(z.pos, BOSS.silver, BOSS.gold);
     announce(`${BOSS.name} crashes to the ground! It dropped ${BOSS.gold} gold and ${BOSS.silver} silver.`);
   }
+  if (byPlayer && !z.mine) zombieNight.killed++;
   if (byPlayer) {
-    zombieNight.killed++;
     if (Math.random() < 0.5) dropCoins(z.pos, 1 + Math.floor(Math.random() * 3), 0);
   }
 }
@@ -189,7 +199,7 @@ function endNight() {
   if (!zombieNight.active) return;
   zombieNight.active = false;
   setDoorsLocked(false);
-  for (const z of zombies) if (!z.dying) z.dying = 2;
+  for (const z of zombies) if (!z.dying && !z.mine) z.dying = 2;
   if (!sleep.active) announce(`The sun is rising! The zombies crumble to dust. You took down ${zombieNight.killed} zombie${zombieNight.killed === 1 ? '' : 's'}.`);
 }
 
@@ -269,12 +279,63 @@ function shuffleToward(z, to, dt) {
     else p.addScaledVector(c.az, (lz < 0 ? -1 : 1) * oz);
   }
   z.pos.copy(p).normalize();
-  z.height += (heightAt(z.pos) - z.height) * Math.min(1, dt * 10);
+  // Mine zombies never leave their cave.
+  if (z.mine) {
+    const r = z.pos.angleTo(z.mine.center) * RADIUS;
+    if (r > MINE_RADIUS - 1.5) {
+      _axis.crossVectors(z.pos, z.mine.center).normalize();
+      z.pos.applyAxisAngle(_axis, (r - (MINE_RADIUS - 1.5)) / RADIUS).normalize();
+    }
+  }
+  z.height += (groundFor(z.pos, z.height) - z.height) * Math.min(1, dt * 10);
   return true;
 }
 
+// Mine zombies: chase you while you are down in their mine (or on its ramp), otherwise wander slowly.
+function updateMineZombie(z, dt) {
+  const m = z.mine;
+  const distance = z.group.position.distanceTo(player.position);
+  // They only notice you when you come close (or after you shoot them).
+  if (mineAt(_b.copy(player.position).normalize()) === m && (distance < MINE_NOTICE || z.health < z.maxHealth)) z.angry = true;
+  if (mineAt(_b.copy(player.position).normalize()) !== m) z.angry = false;
+  const here = z.angry;
+  let moving = false;
+  if (here && distance > REACH * 0.8) {
+    z.speed = z.baseSpeed;
+    moving = shuffleToward(z, _b.copy(player.position).normalize(), dt);
+  } else if (!here) {
+    z.wanderIn = (z.wanderIn ?? 0) - dt;
+    if (z.wanderIn <= 0 || !z.wanderTo) {
+      z.wanderIn = 4 + Math.random() * 4;
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * (MINE_RADIUS - 3) / RADIUS;
+      z.wanderTo = m.center.clone().multiplyScalar(Math.cos(r)).addScaledVector(m.out, Math.cos(a) * Math.sin(r)).addScaledVector(m.side, Math.sin(a) * Math.sin(r)).normalize();
+    }
+    z.speed = 1.2;
+    moving = z.pos.angleTo(z.wanderTo) * RADIUS > 0.5 && shuffleToward(z, z.wanderTo, dt);
+  } else {
+    z.facing.copy(player.position).normalize().addScaledVector(z.pos, -player.position.clone().normalize().dot(z.pos)).normalize();
+  }
+  z.hitIn -= dt;
+  if (here && distance < REACH && z.hitIn <= 0 && !sleep.active) {
+    z.hitIn = HIT_EVERY;
+    z.arms.forEach((a) => (a.rotation.x = -2.2));
+    hurtPlayer(z.damage, 'zombie');
+  }
+  z.phase += dt * (moving ? 6 * (z.speed / 3.6) : 0);
+  const swing = moving ? Math.sin(z.phase) * 0.5 : 0;
+  z.legs[0].rotation.x = swing;
+  z.legs[1].rotation.x = -swing;
+  z.arms.forEach((a, i) => (a.rotation.x += (-1.4 + (i ? swing : -swing) * 0.2 - a.rotation.x) * Math.min(1, dt * 6)));
+}
+
 function updateZombie(z, dt) {
-  const target = _b.copy(player.position).normalize();
+  if (z.mine) return updateMineZombie(z, dt);
+  // You're down in a mine: night zombies head for the top of its ramp first, then come down after you.
+  const below = undergroundIn(player.position);
+  const target = below && mineAt(z.pos) !== below
+    ? _b.copy(below.center).multiplyScalar(Math.cos((MINE_ROOF + 12) / RADIUS)).addScaledVector(below.out, Math.sin((MINE_ROOF + 12) / RADIUS)).normalize()
+    : _b.copy(player.position).normalize();
   const distance = z.group.position.distanceTo(player.position);
   z.lookIn -= dt;
   if (z.lookIn <= 0) {
@@ -397,17 +458,17 @@ export function updateZombies(dt) {
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnTimer = SPAWN_EVERY;
-      if (zombies.filter((z) => !z.dying).length < MAX) spawnZombie();
-    }
-    groanTimer -= dt;
-    const near = zombies.find((z) => !z.dying && z.group.position.distanceTo(player.position) < 18);
-    if (near && groanTimer <= 0) {
-      groanTimer = 2 + Math.random() * 3;
-      sound('groan', 1 - near.group.position.distanceTo(player.position) / 20);
+      if (zombies.filter((z) => !z.dying && !z.mine).length < MAX) spawnZombie();
     }
     policeHelp(dt);
   }
-  const alive = zombies.filter((z) => !z.dying).length;
+  groanTimer -= dt;
+  const near = zombies.find((z) => !z.dying && z.rise <= 0 && z.group.position.distanceTo(player.position) < 18);
+  if (near && groanTimer <= 0 && !sleep.active) {
+    groanTimer = 2 + Math.random() * 3;
+    sound('groan', 1 - near.group.position.distanceTo(player.position) / 20);
+  }
+  const alive = zombies.filter((z) => !z.dying && !z.mine).length;
   const boss = zombies.find((z) => z.boss && !z.dying);
   const bossText = boss ? ` · ${BOSS.name}: ${Math.ceil((100 * boss.health) / boss.maxHealth)}%` : '';
   const text = zombieNight.active ? `🧟 Zombie night until 6 AM · ${alive} zombie${alive === 1 ? '' : 's'} · you took down ${zombieNight.killed}${bossText}` : '';

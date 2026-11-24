@@ -207,9 +207,10 @@ export function createPlayer(scene, spawnDir, facingDir) {
     hand: armR,
     model,
     // Moves the player to a new spot on the planet (used when you wake up at the hospital).
-    teleport(dir) {
+    // `radius` (optional): exactly how far from the planet's middle, e.g. to land on a mine roof.
+    teleport(dir, radius = null) {
       up.copy(dir).normalize();
-      position.copy(up).multiplyScalar(RADIUS + heightAt(up) + 1.5);
+      position.copy(up).multiplyScalar(radius ?? RADIUS + heightAt(up) + 1.5);
       velocity.set(0, 0, 0);
       vUp = 0;
       lastRadius = position.length();

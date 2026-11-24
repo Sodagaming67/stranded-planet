@@ -187,7 +187,7 @@ function showBag(said = '') {
   const shipTitle = document.createElement('div');
   shipTitle.className = 'who';
   shipTitle.style.marginTop = '12px';
-  shipTitle.textContent = shipFixed() ? '🚀 Your ship is fixed! Go to it and press E.' : '🚀 Fixing your ship (bring parts to the ship and press E):';
+  shipTitle.textContent = shipFixed() ? '🚀 Your ship is fixed! Go to it and press E.' : '🚀 Fixing your ship (bring gold to the ship and press E):';
   bagPanel.append(shipTitle);
   if (!shipFixed()) {
     for (const line of shipChecklist()) {

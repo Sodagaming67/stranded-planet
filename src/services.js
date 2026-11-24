@@ -8,7 +8,7 @@ export const SERVICES = {
   'GENERAL STORE': {
     service: 'Sells supplies',
     stock: ['tool', 'sack', 'box', 'candle', 'pot'],
-    sells: [item('Rope', 0, 3), item('Lantern', 0, 8), item('Backpack', 1, 2), item('Water flask', 0, 4), item('Pickaxe', 2, 0), item('Copper wire', 1, 0), item('Wooden barricade', 0, 6)],
+    sells: [item('Rope', 0, 3), item('Lantern', 0, 8), item('Backpack', 1, 2), item('Water flask', 0, 4), item('Pickaxe', 2, 0), item('Wooden barricade', 0, 6)],
   },
   BAKERY: {
     service: 'Sells baked food',
@@ -88,7 +88,7 @@ export const SERVICES = {
   BLACKSMITH: {
     service: 'Makes and fixes tools',
     stock: ['tool'],
-    sells: [item('Pickaxe', 2, 0), item('Better pickaxe', 4, 0), item('Fix a tool', 0, 5), item('Hull plate', 2, 0)],
+    sells: [item('Pickaxe', 2, 0), item('Better pickaxe', 4, 0), item('Fix a tool', 0, 5)],
   },
   TAVERN: {
     service: 'Serves food and drinks',
@@ -117,7 +117,7 @@ export const SERVICES = {
   },
   LIBRARY: {
     service: 'Lends books',
-    sells: [item('Library card', 0, 2), item('Borrow a book', 0, 0), item('Star map', 3, 0)],
+    sells: [item('Library card', 0, 2), item('Borrow a book', 0, 0)],
   },
   STABLE: {
     service: 'Rents rides',
@@ -127,7 +127,7 @@ export const SERVICES = {
   'GUN SHOP': {
     service: 'Sells old-time guns',
     stock: ['gun'],
-    sells: [item('Flintlock pistol', 2, 0), item('Blunderbuss', 3, 0), item('Long musket', 4, 0), item('Lead balls (10)', 0, 3), item('Barrel of rocket fuel', 3, 0)],
+    sells: [item('Flintlock pistol', 2, 0), item('Blunderbuss', 3, 0), item('Long musket', 4, 0), item('Lead balls (10)', 0, 3)],
   },
   BANK: {
     service: 'Keeps your coins safe',
