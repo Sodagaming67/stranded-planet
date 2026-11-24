@@ -14,6 +14,7 @@ import { initLamps, updateLamps } from './lamps.js';
 import { initZombies, updateZombies } from './zombies.js';
 import { initMining, startMining, updateMining, miningPrompt, isMining } from './mining.js';
 import { initHunger, updateHunger } from './hunger.js';
+import { readSave, loadClock, loadRest, initSave, updateSave, stopSaving, deleteSave, hasSave } from './save.js';
 import { initBarricades, barricadePrompt, pickUpBarricade } from './barricades.js';
 import { initShip, updateShip, useShip, shipPrompt, launchChoice, launching, cinematicTarget } from './ship.js';
 import { initSleep, updateSleep, sleep, trySleep, sleepPrompt } from './sleep.js';
@@ -58,6 +59,9 @@ const start = insideOf
     ? { dir: world.townGate, facing: world.townGateFacing }
     : { dir: world.spawnDir, facing: world.spawnFacing };
 const player = createPlayer(scene, start.dir, start.facing);
+// Load the saved game (not in test mode). The clock goes first so the aliens start in the right places.
+const saved = location.hash.startsWith('#test') ? null : readSave();
+loadClock(saved);
 // Test shortcuts: add "&time=21" to start at 9 PM, "&talk" to start talking to the nearest alien.
 const startHour = location.hash.match(/time=(\d+)/);
 if (startHour) clock.minutes = Number(startHour[1]) * 60;
@@ -74,6 +78,18 @@ initMining();
 initHunger(player);
 initShip(world.ship, player);
 initBarricades(scene, player);
+loadRest(saved, player);
+initSave(player);
+if (location.hash.startsWith('#test')) stopSaving();
+const newGame = document.getElementById('new-game');
+newGame.style.display = hasSave() ? 'inline-block' : 'none';
+newGame.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!confirm('Start a brand new game? Your saved game will be deleted.')) return;
+  stopSaving();
+  deleteSave();
+  location.reload();
+});
 // Test shortcut: "&gun" starts you holding a musket with 10 lead balls.
 if (location.hash.startsWith('#test') && location.hash.includes('gun')) {
   inventory.push({ name: 'Long musket', from: 'GUN SHOP', kind: 'gun' });
@@ -307,6 +323,7 @@ renderer.setAnimationLoop((now) => {
   updateZombies(dt);
   updateMining(dt, player.position);
   updateShip(dt);
+  updateSave(dt);
   if (!sleep.active) updateHunger(dt);
   updateGunHud();
   updateJobs(now / 1000);

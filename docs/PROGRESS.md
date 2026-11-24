@@ -137,6 +137,13 @@
   - BOSS: at 2 AM "Big Rotten", a giant zombie (2.3x bigger, 700 health, slow, hits for 25 and reaches further) rises 40 steps away. Its health shows in the zombie box (bottom-left). It drops 2 gold and 5 silver when it dies.
   - BARRICADES: buy a Wooden barricade at the General Store (6 silver). In your bag press "Place" and it appears in front of you. Zombies can't get past (you can jump over). They smash it instead: 10 normal zombie hits or about 3 boss hits. Press E next to one to pick it back up.
 
+- **Saving (2026-11-24)** - `src/save.js`
+  - The game saves itself every 15 seconds and when you close or switch away from the tab (in this browser only).
+  - Opening the game again carries on: coins, bank, bag, lead balls, crystals, hotel room, time of day, where you are, health, hunger, ship repairs, barricades, mined crystals, the gun you were holding.
+  - Not saved: a job you're halfway through, a police chase, dead aliens and zombies (they reset).
+  - "Start a new game" button on the start screen (only shows when there is a save) wipes the save after asking.
+  - Test links (`#test...`) never load or save, so testing doesn't mess up your real game.
+
 ## Untested by a human
 - How the controls *feel* (speed, jump height, mouse sensitivity).
 - Camera can go inside trees or through house walls when it is right behind one.
@@ -145,6 +152,8 @@
 - Crime and police: is it too hard or too easy? Things to try: rob a citizen, rob a shopkeeper, rob the bank and grab the vault gold, shoot an alien, then run and hide. Numbers are easy to change at the top of `src/crime.js`.
 - Is the night bright enough now? Light strength is at the top of `src/lamps.js`.
 - Small robbery with no police nearby (the "someone told the police later" part was not tested automatically).
+- Saving: close the game in the middle of something and open it again. Does everything come back?
+- Is the ship goal (13 gold + 20 crystals) too expensive or too cheap?
 - Barricades: does placing them in front of you feel right? Can you trap zombies behind them?
 - Zombie night: too hard or too easy? Numbers are at the top of `src/zombies.js` (how many, how fast, damage).
 - Police run straight at you when they can see you, so they might sometimes clip through a corner of a building.

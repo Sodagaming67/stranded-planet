@@ -13,10 +13,10 @@ Make money to survive. Final goal: repair the ship (e.g. 10 rare parts) — or c
 
 ## Build stages
 1. ~~Round planet, gravity, walking, jumping, camera~~ (done 2026-11-23)
-2. Town, NPCs to talk to, shop
-3. Mining, selling, money, hunger + oxygen
-4. Jobs, farming, day/night, house
-5. Ship repair goal, ending, sounds, saving
+2. ~~Town, NPCs to talk to, shop~~ (done)
+3. ~~Mining, selling, money, hunger~~ (done; oxygen: Philip later)
+4. ~~Jobs, day/night~~ (done); farming, house still to do
+5. ~~Ship repair goal, ending, sounds, saving~~ (done 2026-11-24)
 
 ## Still to decide
 - Dangerous creatures or peaceful?
