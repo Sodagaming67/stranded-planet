@@ -26,7 +26,7 @@ const css = `
   #prompt { position: fixed; z-index: 1; left: 50%; bottom: 150px; transform: translateX(-50%); display: none; padding: 6px 14px;
     background: rgba(0,0,0,0.55); border-radius: 8px; color: #fff; font-family: system-ui, sans-serif; font-size: 15px; pointer-events: none; }
   #prompt b { background: #e8c25a; color: #2b1d0e; padding: 0 7px; border-radius: 4px; }
-  #jobs { position: fixed; z-index: 1; top: 52px; left: 16px; display: none; width: 260px; padding: 8px 12px; background: rgba(20,14,8,0.65);
+  #jobs { position: fixed; z-index: 1; top: 82px; left: 16px; display: none; width: 260px; padding: 8px 12px; background: rgba(20,14,8,0.65);
     border: 2px solid rgba(232,194,90,0.7); border-radius: 10px; color: #f6ecd6; font-family: Georgia, serif; font-size: 14px; pointer-events: none; }
   #jobs h3 { font-size: 15px; color: #ffd166; margin-bottom: 4px; }
   #jobs .done { text-decoration: line-through; opacity: 0.6; }

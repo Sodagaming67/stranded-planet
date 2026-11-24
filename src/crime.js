@@ -484,7 +484,9 @@ export function hurtPlayer(damage, cause) {
   clearWanted();
   const taken = roundCoins(takenSilver, takenGold);
   tattles.length = 0;
-  const how = cause === 'zombie' ? 'A zombie knocked you out! Someone dragged you to the hospital.' : 'You were knocked out!';
+  const how = cause === 'zombie' ? 'A zombie knocked you out! Someone dragged you to the hospital.'
+    : cause === 'hunger' ? 'You fainted from hunger! The doctors fed you some soup.' : 'You were knocked out!';
+  player.hunger = Math.max(player.hunger, 50);
   announce(`${how} You wake up in the hospital${night ? ' the next morning' : ''}.${taken ? ` You lost the ${taken} you had on you. Coins in the bank are safe.` : ''}`);
 }
 

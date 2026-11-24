@@ -100,6 +100,7 @@ export function updateSleep(dt) {
     if (minutesLeft > 0) clock.advance(minutesLeft);
     minutesLeft = 0;
     player.health = player.maxHealth;
+    player.hunger = Math.max(5, player.hunger - 20); // you wake up hungry
     snapToPlan();
   }
   if (left <= 0) {

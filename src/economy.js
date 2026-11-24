@@ -6,6 +6,7 @@ import { wallet, SILVER_PER_GOLD } from './money.js';
 import { SERVICES, isOpenAt } from './services.js';
 import { clock, atHour } from './clock.js';
 import { buildingServices } from './town.js';
+import { feed } from './hunger.js';
 
 export const NIGHTLY_CHARGE_HOUR = 21; // hotels charge for the night at 9:00 PM
 
@@ -119,6 +120,7 @@ export function sell(worker, building, offerName) {
   }
   if (offer.effect.type === 'eat' && player) {
     player.health = Math.min(player.maxHealth, player.health + 10);
+    feed(offerName === 'Moonberry juice' ? 15 : 45);
     return result(true, `${offerName}. Yum! ${paid}`);
   }
   if (offer.effect.type === 'service') return result(true, `${offerName}. ${paid}`);
@@ -258,8 +260,12 @@ export function useItem(index) {
   if (item.kind === 'food' || item.kind === 'drink') {
     inventory.splice(index, 1);
     if (player && item.heal) player.health = Math.min(player.maxHealth, player.health + item.heal);
+    // Food fills you up (more filling food heals more); drinks only a little.
+    const full = item.kind === 'food' ? item.heal * 3 + 10 : 5;
+    feed(full);
     const verb = item.kind === 'food' ? 'ate' : 'drank';
-    return result(true, item.heal ? `You ${verb} the ${item.name.toLowerCase()}. +${item.heal} health.` : `You ${verb} the ${item.name.toLowerCase()}. You feel a little tingly!`);
+    const health = item.heal ? ` +${item.heal} health.` : ' You feel a little tingly!';
+    return result(true, `You ${verb} the ${item.name.toLowerCase()}.${health} +${full} hunger.`);
   }
   return result(false, `You can't use the ${item.name.toLowerCase()} right now.`);
 }

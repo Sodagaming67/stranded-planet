@@ -201,6 +201,8 @@ export function createPlayer(scene, spawnDir, facingDir) {
     update,
     health: MAX_HEALTH,
     maxHealth: MAX_HEALTH,
+    hunger: 100, // see hunger.js
+    maxHunger: 100,
     aiming: false, // true while holding a gun: the right arm points forward and the astronaut faces where the camera looks
     hand: armR,
     model,

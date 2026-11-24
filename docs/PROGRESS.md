@@ -120,6 +120,12 @@
   - Stand next to a cluster and press E: the astronaut swings for 3 seconds (1.5 with the better pickaxe) with clanking sounds and gets 2-4 crystals (3-6 with the better one). The cluster disappears and grows back at 6 AM.
   - Sell crystals to the General Store or Blacksmith workers (2 silver each). Your crystal count is in the bag (B).
 
+- **Hunger (2026-11-24)** - `src/hunger.js`
+  - Orange 🍗 hunger bar under the health bar. It goes from full to empty in about 16 real minutes.
+  - Food from your bag fills it (bigger food fills more: bread +40, pie +70, roast ham +85, cheese wheel +130...). Drinks +5. Tavern meals and hotel breakfast +45.
+  - Warnings at 30 and 10. At 0 you lose 1 health every 2 seconds. If you faint from hunger you wake up in the hospital (they feed you up to 50).
+  - Sleeping in your hotel bed costs 20 hunger (you wake up hungry).
+
 ## Untested by a human
 - How the controls *feel* (speed, jump height, mouse sensitivity).
 - Camera can go inside trees or through house walls when it is right behind one.
