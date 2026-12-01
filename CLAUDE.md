@@ -1,5 +1,8 @@
 # Stranded Planet — Project Rules for Claude
 
+## Status: FINISHED (2026-12-01)
+The user decided to stop working on this game. Don't start new features unless the user asks.
+
 ## The game
 3D browser game. The player crash-landed their spaceship on a tiny round planet with a small town.
 They must make money to survive (food, oxygen, rent) and eventually repair the ship.

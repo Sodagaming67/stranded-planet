@@ -1,5 +1,7 @@
 # Progress
 
+**FINISHED — no more updates (2026-12-01).** Philip decided to stop working on this game.
+
 ## Done
 - Project set up (Three.js + Vite).
 - **Stage 1 â€” world + character (2026-11-23)**
@@ -177,6 +179,5 @@
 - Zombie night: too hard or too easy? Numbers are at the top of `src/zombies.js` (how many, how fast, damage).
 - Police run straight at you when they can see you, so they might sometimes clip through a corner of a building.
 
-## Next
-- Philip will add health and oxygen himself later.
-- Waiting for Philip's next ideas.
+## Ideas that were never built (project is finished)
+- Health and oxygen
